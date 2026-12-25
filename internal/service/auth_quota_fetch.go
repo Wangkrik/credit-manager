@@ -220,12 +220,12 @@ func normalizeQuotaPlan(raw string) string {
 	}
 }
 
-func (s *Service) fetch(ctx context.Context, source AuthQuotaSource, callback, p string, c quotaCredentials) (quotaSnapshot, error) {
+func (s *Service) fetch(ctx context.Context, source AuthQuotaSource, callback, p string, c quotaCredentials, windowsOnly bool) (quotaSnapshot, error) {
 	switch p {
 	case "codex":
-		return codex(ctx, source, callback, c)
+		return codex(ctx, source, callback, c, windowsOnly)
 	case "claude":
-		return claude(ctx, source, callback, c)
+		return claude(ctx, source, callback, c, windowsOnly)
 	case "antigravity":
 		return antigravity(ctx, source, callback, c)
 	case "kimi":

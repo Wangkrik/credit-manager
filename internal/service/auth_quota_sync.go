@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -61,27 +62,49 @@ func (s *Service) runAuthQuotaSync(ctx context.Context, interval time.Duration) 
 }
 
 func (s *Service) syncAllAuthQuotas(ctx context.Context, interval time.Duration, now time.Time) {
-	_, files, err := s.authQuotaFiles(ctx)
+	source, files, err := s.authQuotaFiles(ctx)
 	if err != nil {
 		return
 	}
+	jobs := make(chan AuthQuotaFile)
+	var workers sync.WaitGroup
+	defer workers.Wait()
+	defer close(jobs)
+	// Leave one refresh slot available for warmup and operator requests.
+	for range min(len(files), authQuotaRefreshParallel-1) {
+		workers.Go(func() {
+			var next time.Time
+			for file := range jobs {
+				if delay := time.Until(next); delay > 0 {
+					timer := time.NewTimer(delay)
+					select {
+					case <-ctx.Done():
+						timer.Stop()
+						return
+					case <-timer.C:
+					}
+				}
+				provider, id := quotaProvider(file.Provider), first(file.ID, file.Name, file.AuthIndex)
+				if !authQuotaSyncDue(s, ctx, provider, id, interval, now) {
+					continue
+				}
+				_, _ = s.refreshAuthQuotaFile(ctx, source, "", file, quotaFull)
+				next = time.Now().Add(authQuotaSyncSpacing)
+			}
+		})
+	}
+	seen := make(map[string]bool, len(files))
 	for _, file := range files {
-		if ctx.Err() != nil {
-			return
-		}
-		provider := quotaProvider(file.Provider)
-		if provider == "" {
+		provider, id := quotaProvider(file.Provider), first(file.ID, file.Name, file.AuthIndex)
+		key := authQuotaFileKey(file)
+		if provider == "" || id == "" || seen[key] {
 			continue
 		}
-		id := first(file.ID, file.Name, file.AuthIndex)
-		if !authQuotaSyncDue(s, ctx, provider, id, interval, now) {
-			continue
-		}
-		_, _ = s.RefreshAuthQuota(ctx, "", provider, id, file.AuthIndex)
+		seen[key] = true
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(authQuotaSyncSpacing):
+		case jobs <- file:
 		}
 	}
 }

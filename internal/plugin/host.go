@@ -29,12 +29,12 @@ func callHost(method string, payload any) (json.RawMessage, error) {
 	}
 	if !env.OK {
 		if env.Error != nil {
-			return nil, fmt.Errorf("%s: %s", env.Error.Code, env.Error.Message)
+			return nil, fmt.Errorf("%s: %w", env.Error.Code, env.Error)
 		}
 		return nil, fmt.Errorf("host callback %s failed", method)
 	}
 	if callCode != 0 {
 		return nil, fmt.Errorf("host callback %s returned code=%d", method, callCode)
 	}
-	return append(json.RawMessage(nil), env.Result...), nil
+	return env.Result, nil
 }

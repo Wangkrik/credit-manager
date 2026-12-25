@@ -49,7 +49,7 @@ type Service struct {
 	lastCleanup        time.Time
 	authQuotaMu        sync.RWMutex
 	authQuotaSource    AuthQuotaSource
-	authQuotaRefreshMu sync.Mutex
+	authQuotaRefresher *authQuotaRefreshGate
 	warmupMu           sync.RWMutex
 	warmupExecutor     AuthWarmupExecutor
 	warmupCancel       context.CancelFunc
@@ -121,7 +121,7 @@ func Open(ctx context.Context, cfg config.Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	svc := &Service{cfg: cfg, peppers: peppers, store: st, authPending: make(map[string]*pendingAuthCapture), warmupHolds: make(map[string]store.AuthIdentity)}
+	svc := &Service{cfg: cfg, peppers: peppers, store: st, authPending: make(map[string]*pendingAuthCapture), warmupHolds: make(map[string]store.AuthIdentity), authQuotaRefresher: newAuthQuotaRefreshGate()}
 	svc.authMu.init()
 	svc.authCond = sync.NewCond(&svc.authMu)
 	if err := svc.ensureBootstrap(ctx); err != nil {
@@ -228,7 +228,7 @@ func Configure(ctx context.Context, rawYAML []byte) error {
 			return fmt.Errorf("changing database path while CPA is running is not supported; restart CPA first")
 		}
 		// Keep the locked SQLite writer. Opening a second handle deadlocks on *.db.lock.
-		next := &Service{cfg: cfg, peppers: peppers, store: old.store, authCond: old.authCond, authPending: old.authPending, warmupHolds: old.warmupHolds}
+		next := &Service{cfg: cfg, peppers: peppers, store: old.store, authCond: old.authCond, authPending: old.authPending, warmupHolds: old.warmupHolds, authQuotaRefresher: old.authQuotaRefresher}
 		next.authMu.shared = old.authMu.shared
 		next.SetAuthQuotaSource(old.authQuotaSourceValue())
 		next.SetAuthWarmupExecutor(old.authWarmupExecutorValue())
@@ -260,7 +260,7 @@ func Configure(ctx context.Context, rawYAML []byte) error {
 	if err != nil {
 		return err
 	}
-	svc := &Service{cfg: cfg, peppers: peppers, store: st, authPending: make(map[string]*pendingAuthCapture), warmupHolds: make(map[string]store.AuthIdentity)}
+	svc := &Service{cfg: cfg, peppers: peppers, store: st, authPending: make(map[string]*pendingAuthCapture), warmupHolds: make(map[string]store.AuthIdentity), authQuotaRefresher: newAuthQuotaRefreshGate()}
 	svc.authMu.init()
 	svc.authCond = sync.NewCond(&svc.authMu)
 	if err := svc.ensureBootstrap(ctx); err != nil {

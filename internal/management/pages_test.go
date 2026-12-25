@@ -366,8 +366,8 @@ func TestConsoleStatSkeletonKeepsCardPadding(t *testing.T) {
 	page := string(consolePage().Body)
 	for _, want := range []string{
 		".stat.stat-skeleton.data-skeleton",
-		"min-height:78px",
-		"align-self:start",
+		"min-height: 104px",
+		"align-self: stretch",
 		`[0, 1, 2, 3, 4].map(() => '<div class="stat stat-skeleton data-skeleton"`,
 		"id === 'usageStats' ? cards.slice(0, 4) : cards",
 	} {
@@ -382,8 +382,9 @@ func TestConsoleMobileBootSkeletonAlignment(t *testing.T) {
 	for _, want := range []string{
 		".topbar, .boot-skeleton-top { display: block; }",
 		".topbar-actions, .boot-skeleton-actions { width: 100%; margin-top: 10px; justify-content: flex-start; }",
-		"#tokenUnitSwitch, .boot-skeleton-actions .sk-pill:first-child { flex: 1 1 100%; width: 100%; }",
-		".overview-filter-grid, .filter-grid, .boot-skeleton-filters { grid-template-columns: 1fr; }",
+		".topbar-actions, .boot-skeleton-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }",
+		".tabs .tab, .boot-skeleton-tabs .sk-tab { flex: 1 1 0; min-width: 0; min-height: 52px; }",
+		".overview-filter-grid, .filter-grid { grid-template-columns: 1fr; }",
 		"html.cm-embedded .boot-skeleton-brand { max-width: 100%; min-width: 0; }",
 	} {
 		if !strings.Contains(page, want) {

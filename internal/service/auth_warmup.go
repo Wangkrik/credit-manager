@@ -144,7 +144,7 @@ func (s *Service) runScheduledAuthWarmups(ctx context.Context, now time.Time) {
 	if err != nil || len(settings.Schedules) == 0 {
 		return
 	}
-	_, files, err := s.authQuotaFiles(ctx)
+	source, files, err := s.authQuotaFiles(ctx)
 	if err != nil {
 		return
 	}
@@ -156,13 +156,17 @@ func (s *Service) runScheduledAuthWarmups(ctx context.Context, now time.Time) {
 		if !schedule.Enabled {
 			continue
 		}
+		scheduleKey := scheduledWarmupKey(schedule, now)
 		for _, target := range schedule.Auths {
 			file, ok := findWarmupAuthFile(files, target)
 			if !ok || quotaProvider(file.Provider) == "" || !authWarmupIsDue(settings, schedule, file, now) {
 				continue
 			}
-			file, schedule := file, schedule
-			sem := s.authWarmupSemaphore(warmupAuthSlotKey(file), parallel)
+			claimed, err := s.store.HasAuthWarmupRun(ctx, quotaProvider(file.Provider), first(file.ID, file.Name, file.AuthIndex), scheduleKey)
+			if err != nil || claimed {
+				continue
+			}
+			sem := s.authWarmupSemaphore(authQuotaFileKey(file), parallel)
 			select {
 			case sem <- struct{}{}:
 			default:
@@ -173,14 +177,10 @@ func (s *Service) runScheduledAuthWarmups(ctx context.Context, now time.Time) {
 			go func() {
 				defer func() { <-sem }()
 				// One claim per task/auth/clock so catch-up ticks do not repeat the same due time.
-				_, _ = s.warmupAuthQuota(ctx, "", file.Provider, first(file.ID, file.Name, file.AuthIndex), file.AuthIndex, scheduledWarmupKey(schedule, now), schedule)
+				_, _ = s.warmupAuthQuotaFile(ctx, source, "", file, scheduleKey, schedule)
 			}()
 		}
 	}
-}
-
-func warmupAuthSlotKey(file AuthQuotaFile) string {
-	return quotaProvider(file.Provider) + "\x00" + first(file.ID, file.Name, file.AuthIndex)
 }
 
 func (s *Service) authWarmupSemaphore(slot string, limit int) chan struct{} {
@@ -233,14 +233,24 @@ func (s *Service) WarmupAuthQuota(ctx context.Context, provider, authID, authInd
 }
 
 func (s *Service) warmupAuthQuota(ctx context.Context, callback, provider, authID, authIndex, scheduleKey string, schedule store.AuthWarmupSchedule) (AuthQuotaOverviewItem, error) {
-	if s == nil {
-		return AuthQuotaOverviewItem{}, errors.New("auth quota warmup unavailable")
+	source, files, err := s.authQuotaFiles(ctx)
+	if err != nil {
+		return AuthQuotaOverviewItem{}, err
 	}
+	for _, file := range files {
+		if matchAuthQuotaFile(file, provider, authID, authIndex) {
+			return s.warmupAuthQuotaFile(ctx, source, callback, file, scheduleKey, schedule)
+		}
+	}
+	return AuthQuotaOverviewItem{}, errAuthQuotaNotFound
+}
+
+func (s *Service) warmupAuthQuotaFile(ctx context.Context, source AuthQuotaSource, callback string, file AuthQuotaFile, scheduleKey string, schedule store.AuthWarmupSchedule) (AuthQuotaOverviewItem, error) {
 	executor := s.authWarmupExecutorValue()
 	if executor == nil {
 		return AuthQuotaOverviewItem{}, errors.New("auth quota warmup executor unavailable")
 	}
-	item, err := s.RefreshAuthQuota(ctx, callback, provider, authID, authIndex)
+	item, err := s.refreshAuthQuotaFile(ctx, source, callback, file, quotaWindows)
 	if err != nil {
 		return AuthQuotaOverviewItem{}, err
 	}
@@ -291,8 +301,8 @@ func (s *Service) warmupAuthQuota(ctx context.Context, callback, provider, authI
 		_ = s.store.FinishAuthWarmupRun(storeCtx, run.ID, status, "", 0, 0, false, authWarmupProviderErrorCode(item.Provider, execErr))
 		return s.attachAuthWarmupRun(storeCtx, item), nil
 	}
-	after, refreshErr := s.RefreshAuthQuota(ctx, callback, item.Provider, item.AuthID, item.AuthIndex)
-	observed := refreshErr == nil && authQuotaWindowsChanged(item.Windows, after.Windows)
+	after, refreshErr := s.refreshAuthQuotaFile(ctx, source, callback, file, quotaWindows)
+	observed := refreshErr == nil && after.Status == "fresh" && authQuotaWindowsChanged(item.Windows, after.Windows)
 	_ = s.store.FinishAuthWarmupRun(storeCtx, run.ID, "succeeded", result.Model, result.Usage.Input, result.Usage.Output, observed, "")
 	if refreshErr != nil {
 		after = item
@@ -409,6 +419,9 @@ func scheduledWarmupKey(schedule store.AuthWarmupSchedule, now time.Time) string
 
 func findWarmupAuthFile(files []AuthQuotaFile, target store.AuthWarmupAuthTarget) (AuthQuotaFile, bool) {
 	for _, file := range files {
+		if !authQuotaFileMatchesProvider(file, target.Provider) {
+			continue
+		}
 		if strings.TrimSpace(target.AuthIndex) != "" && strings.TrimSpace(target.AuthIndex) == strings.TrimSpace(file.AuthIndex) {
 			return file, true
 		}

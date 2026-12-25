@@ -53,6 +53,59 @@ func TestWarmupAuthQuotaIsClaimedAndSeparateFromCustomerBilling(t *testing.T) {
 	}
 }
 
+func TestCodexWarmupRefreshesOnlyWindowsAndRetainsMetadata(t *testing.T) {
+	s := quotaService(t)
+	ctx := context.Background()
+	source := &fakeQuotaSource{
+		files: []AuthQuotaFile{{ID: "auth-a", AuthIndex: "idx-a", Provider: "codex"}},
+		auth:  quotaJSON("codex"),
+		responses: map[string]string{
+			"/wham/usage":               `{"plan_type":"plus","rate_limit":{"primary_window":{"used_percent":25}}}`,
+			"/rate-limit-reset-credits": `{"available_count":3}`,
+		},
+	}
+	s.SetAuthQuotaSource(source)
+	s.SetAuthWarmupExecutor(&fakeAuthWarmupExecutor{result: AuthWarmupResult{Model: "fixture-model"}})
+	if _, err := s.RefreshAuthQuota(ctx, "", "codex", "auth-a", "idx-a"); err != nil {
+		t.Fatal(err)
+	}
+	source.requests = nil
+	item, err := s.WarmupAuthQuota(ctx, "codex", "auth-a", "idx-a", []string{"fixture-model"})
+	if err != nil || item.Warmup == nil || item.Warmup.Status != "succeeded" || item.Plan != "plus" || item.ResetCredits == nil || *item.ResetCredits != 3 {
+		t.Fatalf("warmup: %+v, error: %v", item, err)
+	}
+	const usageURL = "https://chatgpt.com/backend-api/wham/usage"
+	if len(source.requests) != 2 || source.requests[0].URL != usageURL || source.requests[1].URL != usageURL {
+		t.Fatalf("warmup quota calls: %d, want two usage requests", len(source.requests))
+	}
+}
+
+func TestScheduledWarmupSkipsAlreadyClaimedOccurrence(t *testing.T) {
+	s := quotaService(t)
+	ctx := context.Background()
+	now := time.Date(2026, time.September, 16, 11, 10, 30, 0, time.UTC)
+	schedule := store.AuthWarmupSchedule{
+		ID: "daily", Enabled: true, Timezone: "UTC", WarmupAt: "11:10",
+		Auths:  []store.AuthWarmupAuthTarget{{Provider: "codex", AuthID: "auth-a", AuthIndex: "idx-a"}},
+		Models: []string{"fixture-model"},
+	}
+	s.SetAuthQuotaSource(&fakeQuotaSource{files: []AuthQuotaFile{{ID: "auth-a", AuthIndex: "idx-a", Provider: "codex"}}})
+	if _, err := s.store.UpsertAuthWarmupSettings(ctx, store.AuthWarmupSettings{MaxParallel: 1, Schedules: []store.AuthWarmupSchedule{schedule}}); err != nil {
+		t.Fatal(err)
+	}
+	claimed, err := s.store.StartAuthWarmupRun(ctx, store.AuthWarmupRun{
+		ID: "already-claimed", Provider: "codex", AuthID: "auth-a", Model: "fixture-model",
+		ScheduleKey: scheduledWarmupKey(schedule, now), StartedAt: now,
+	})
+	if err != nil || !claimed {
+		t.Fatalf("claim warmup: %v", err)
+	}
+	s.runScheduledAuthWarmups(ctx, now)
+	if len(s.warmupSems) != 0 {
+		t.Fatal("an already-recorded warmup must not use a worker slot or refresh quota")
+	}
+}
+
 func TestWarmupScheduleKeysAreIndependent(t *testing.T) {
 	schedules := []store.AuthWarmupSchedule{
 		{ID: "codex", Auths: []store.AuthWarmupAuthTarget{{Provider: "codex", AuthID: "auth-codex", AuthIndex: "idx-codex"}}, Models: []string{"gpt-5.6-luna"}},

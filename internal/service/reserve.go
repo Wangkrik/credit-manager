@@ -69,7 +69,7 @@ func (s *Service) BuildReservePlan(ctx context.Context, model string, body []byt
 	case errors.Is(err, store.ErrPricingRuleNotFound):
 		switch s.cfg.Pricing.UnknownPolicy {
 		case config.UnknownPricingDeny:
-			return ReservePlan{}, fmt.Errorf("no pricing rule for model %q", model)
+			return ReservePlan{}, fmt.Errorf("no pricing rule for model %q: %w", model, err)
 		case config.UnknownPricingAllow:
 			plan.AllowUnpriced = true
 			plan.Amount = 0
@@ -100,7 +100,7 @@ func (s *Service) BuildReservePlan(ctx context.Context, model string, body []byt
 	}
 	inputEst, outputEst := estimateTokens(body, s.cfg.Limits.DefaultOutputReserve, s.cfg.Limits.MaxTokenEstimate)
 	if err := s.cfg.ValidateTokenEstimate(inputEst + outputEst); err != nil {
-		return ReservePlan{}, err
+		return ReservePlan{}, fmt.Errorf("%w: %v", store.ErrInvalidArgument, err)
 	}
 	plan.InputEstimate = inputEst
 	plan.OutputEstimate = outputEst

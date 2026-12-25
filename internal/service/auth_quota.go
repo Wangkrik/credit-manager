@@ -22,6 +22,15 @@ const (
 )
 
 var errAuthQuotaAPIKey = errors.New(authQuotaAPIKeySentinel)
+var errAuthQuotaNotFound = errors.New("auth quota not found")
+
+type authQuotaLoadMode int
+
+const (
+	quotaCached authQuotaLoadMode = iota
+	quotaFull
+	quotaWindows
+)
 
 type AuthQuotaFile struct {
 	ID        string    `json:"id"`
@@ -46,6 +55,8 @@ type AuthQuotaHTTPResponse struct {
 	Header     http.Header `json:"header,omitempty"`
 	Body       []byte      `json:"body"`
 }
+
+// AuthQuotaSource supplies credentials and upstream quota responses for concurrent refreshes.
 type AuthQuotaSource interface {
 	ListAuthQuotaFiles(context.Context) ([]AuthQuotaFile, error)
 	GetAuthQuotaJSON(context.Context, string) ([]byte, error)
@@ -148,9 +159,7 @@ func (s *Service) authQuotaSourceValue() AuthQuotaSource {
 	return s.authQuotaSource
 }
 func (s *Service) AuthQuotaOverview(ctx context.Context, callback string, filter AuthQuotaFilter) (AuthQuotaOverview, error) {
-	// Listing is cache-only so opening the console does not query every
-	// upstream account. Do not wait on authQuotaRefreshMu: a 15s card fetch
-	// must not block the overview.
+	// Listing is cache-only so opening the console does not query upstream.
 	source, files, err := s.authQuotaFiles(ctx)
 	if err != nil {
 		return AuthQuotaOverview{}, err
@@ -184,7 +193,7 @@ func (s *Service) AuthQuotaOverview(ctx context.Context, callback string, filter
 	items := make([]AuthQuotaOverviewItem, 0, len(pageFiles))
 	hidden := 0
 	for _, file := range pageFiles {
-		item, ok := s.loadAuthQuotaItem(ctx, source, callback, file, false)
+		item, ok := s.loadAuthQuotaItem(ctx, source, callback, file, quotaCached)
 		if !ok {
 			hidden++
 			continue
@@ -211,8 +220,6 @@ func (s *Service) AuthQuotaOverview(ctx context.Context, callback string, filter
 }
 
 func (s *Service) RefreshAuthQuota(ctx context.Context, callback, provider, authID, authIndex string) (AuthQuotaOverviewItem, error) {
-	s.authQuotaRefreshMu.Lock()
-	defer s.authQuotaRefreshMu.Unlock()
 	source, files, err := s.authQuotaFiles(ctx)
 	if err != nil {
 		return AuthQuotaOverviewItem{}, err
@@ -221,13 +228,13 @@ func (s *Service) RefreshAuthQuota(ctx context.Context, callback, provider, auth
 		if !matchAuthQuotaFile(file, provider, authID, authIndex) {
 			continue
 		}
-		item, ok := s.loadAuthQuotaItem(ctx, source, callback, file, true)
-		if !ok {
+		item, err := s.refreshAuthQuotaFile(ctx, source, callback, file, quotaFull)
+		if errors.Is(err, errAuthQuotaNotFound) {
 			continue
 		}
-		return s.attachAuthWarmupRun(ctx, s.withAuthConcurrency(ctx, item)), nil
+		return item, err
 	}
-	return AuthQuotaOverviewItem{}, fmt.Errorf("auth quota not found")
+	return AuthQuotaOverviewItem{}, errAuthQuotaNotFound
 }
 
 func (s *Service) attachAuthWarmupRun(ctx context.Context, item AuthQuotaOverviewItem) AuthQuotaOverviewItem {
@@ -404,7 +411,8 @@ func matchAuthQuotaFile(file AuthQuotaFile, provider, authID, authIndex string) 
 	return true
 }
 
-func (s *Service) loadAuthQuotaItem(ctx context.Context, source AuthQuotaSource, callback string, file AuthQuotaFile, fetch bool) (AuthQuotaOverviewItem, bool) {
+func (s *Service) loadAuthQuotaItem(ctx context.Context, source AuthQuotaSource, callback string, file AuthQuotaFile, mode authQuotaLoadMode) (AuthQuotaOverviewItem, bool) {
+	fetch := mode != quotaCached
 	provider := quotaProvider(file.Provider)
 	id := first(file.ID, file.Name, file.AuthIndex)
 	if provider == "" || id == "" {
@@ -460,7 +468,7 @@ func (s *Service) loadAuthQuotaItem(ctx context.Context, source AuthQuotaSource,
 		return item, true
 	}
 	requestCtx, cancel := context.WithTimeout(ctx, authQuotaRequestTimeout)
-	snap, fetchErr := s.fetch(requestCtx, source, callback, provider, creds)
+	snap, fetchErr := s.fetch(requestCtx, source, callback, provider, creds, mode == quotaWindows)
 	cancel()
 	if fetchErr == nil {
 		// History now lives in auth_quota_window_observations; the snapshot
@@ -472,6 +480,12 @@ func (s *Service) loadAuthQuotaItem(ctx context.Context, source AuthQuotaSource,
 				prevPtr = &prev
 				prevSuccess = saved.LastSuccessAt
 			}
+		}
+		if mode == quotaWindows && prevPtr != nil && sameQuotaAuthVersion(saved, file.ModTime) {
+			snap.Plan = first(snap.Plan, prevPtr.Plan)
+			snap.ResetCredits = prevPtr.ResetCredits
+			snap.ResetCreditList = prevPtr.ResetCreditList
+			snap.PlanHistoryStatus = prevPtr.PlanHistoryStatus
 		}
 		s.seedQuotaWindowObservations(ctx, provider, id, prevPtr, prevPtr != nil)
 		s.recordQuotaObservations(ctx, provider, id, prevPtr, prevSuccess, snap, time.Now().UTC())

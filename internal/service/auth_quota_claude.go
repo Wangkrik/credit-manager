@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-func claude(ctx context.Context, s AuthQuotaSource, cb string, c quotaCredentials) (quotaSnapshot, error) {
+func claude(ctx context.Context, s AuthQuotaSource, cb string, c quotaCredentials, windowsOnly bool) (quotaSnapshot, error) {
 	h := headers(c.token)
 	h.Set("Anthropic-Beta", "oauth-2025-04-20")
 	h.Set("Anthropic-Version", "2023-06-01")
@@ -43,11 +43,14 @@ func claude(ctx context.Context, s AuthQuotaSource, cb string, c quotaCredential
 	if len(w) == 0 {
 		return quotaSnapshot{}, fmt.Errorf("claude quota response has no recognized windows")
 	}
-	return quotaSnapshot{Plan: claudePlan(ctx, s, cb, h, d), Windows: w}, nil
+	plan := quotaPlanText(d, "plan_type", "plan", "subscriptionType", "subscription_type", "rate_limit_tier")
+	if !windowsOnly {
+		plan = claudePlan(ctx, s, cb, h, plan)
+	}
+	return quotaSnapshot{Plan: plan, Windows: w}, nil
 }
 
-func claudePlan(ctx context.Context, s AuthQuotaSource, cb string, h http.Header, usage map[string]any) string {
-	plan := quotaPlanText(usage, "plan_type", "plan", "subscriptionType", "subscription_type", "rate_limit_tier")
+func claudePlan(ctx context.Context, s AuthQuotaSource, cb string, h http.Header, plan string) string {
 	profile, err := request(ctx, s, cb, "GET", "https://api.anthropic.com/api/oauth/profile", h, nil)
 	if err == nil {
 		plan = first(

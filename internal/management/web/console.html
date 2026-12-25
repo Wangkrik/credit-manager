@@ -91,24 +91,24 @@
         <span class="boot-skeleton-stack"><span class="sk" style="--w:96px"></span><span class="sk sk-lg" style="--w:168px"></span></span>
       </div>
       <div class="boot-skeleton-actions">
-        <span class="sk sk-pill" style="--w:244px"></span>
+        <span class="sk sk-pill" style="--w:102px"></span>
         <span class="sk sk-pill" style="--w:106px"></span>
-        <span class="sk sk-pill" style="--w:112px"></span>
         <span class="sk sk-pill sk-accent" style="--w:78px"></span>
       </div>
     </div>
     <div class="boot-skeleton-tabs">
-      <span class="sk sk-tab" style="--w:84px"></span>
-      <span class="sk sk-tab" style="--w:64px"></span>
-      <span class="sk sk-tab" style="--w:112px"></span>
-      <span class="sk sk-tab" style="--w:118px"></span>
-      <span class="sk sk-tab" style="--w:96px"></span>
+      <span class="sk sk-tab"></span><span class="sk sk-tab"></span><span class="sk sk-tab"></span><span class="sk sk-tab"></span><span class="sk sk-tab"></span>
     </div>
-    <div class="boot-skeleton-card">
-      <span class="boot-skeleton-stack"><span class="sk sk-lg" style="--w:128px"></span><span class="sk" style="--w:min(300px, 60vw)"></span></span>
-      <div class="boot-skeleton-filters">
-        <span class="sk sk-input"></span><span class="sk sk-input"></span><span class="sk sk-input"></span><span class="sk sk-input"></span><span class="sk sk-input"></span>
-      </div>
+    <div class="boot-skeleton-overview">
+      <span class="sk sk-lg" style="--w:128px"></span><span class="sk sk-pill" style="--w:108px"></span>
+    </div>
+    <div class="boot-skeleton-filter"><span class="sk" style="--w:78px"></span></div>
+    <div class="boot-skeleton-stats">
+      <div class="boot-skeleton-card"><span class="sk" style="--w:76px"></span><span class="sk sk-lg" style="--w:96px"></span></div>
+      <div class="boot-skeleton-card"><span class="sk" style="--w:70px"></span><span class="sk sk-lg" style="--w:82px"></span></div>
+      <div class="boot-skeleton-card"><span class="sk" style="--w:52px"></span><span class="sk sk-lg" style="--w:90px"></span></div>
+      <div class="boot-skeleton-card"><span class="sk" style="--w:46px"></span><span class="sk sk-lg" style="--w:76px"></span></div>
+      <div class="boot-skeleton-card"><span class="sk" style="--w:58px"></span><span class="sk sk-lg" style="--w:64px"></span></div>
     </div>
     <div class="boot-skeleton-dashboard">
       <div class="boot-skeleton-card"><span class="sk sk-lg" style="--w:120px"></span><span class="sk sk-chart"></span></div>
@@ -129,26 +129,31 @@
         </div>
       </div>
       <div class="topbar-actions">
-        <div class="unit-switch" id="tokenUnitSwitch" role="group" aria-label="Token 显示单位">
-          <span class="unit-switch-label">Token</span>
-          <button type="button" data-token-unit="raw" title="原始数量" data-no-i18n>个</button>
-          <button type="button" data-token-unit="qian" title="千 (×1,000)" data-no-i18n>千</button>
-          <button type="button" data-token-unit="k" title="k (×1,000)" data-no-i18n>k</button>
-          <button type="button" data-token-unit="wan" title="万 (×10,000)" data-no-i18n>万</button>
-          <button type="button" data-token-unit="w" title="w (×10,000)" data-no-i18n>w</button>
-          <button type="button" data-token-unit="baiwan" title="百万 (×1,000,000)" data-no-i18n>百万</button>
-          <button type="button" data-token-unit="m" title="m (×1,000,000)" data-no-i18n>m</button>
-        </div>
-        <div class="unit-switch" id="currencySwitch" role="group" aria-label="费用显示货币">
-          <span class="unit-switch-label">费用</span>
-          <button type="button" data-currency="USD" title="美元">USD</button>
-          <button type="button" data-currency="CNY" title="人民币（按汇率换算）">CNY</button>
-        </div>
-        <span class="rate-field hidden" id="usdCnyRateField" title="实时美元兑人民币汇率">
-          <span>1 USD =</span>
-          <b id="usdCnyRate" data-no-i18n>—</b>
-          <span>CNY</span>
-        </span>
+        <details class="display-settings" id="displaySettings">
+          <summary class="btn ghost"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M3 5h7m4 0h3M3 10h3m4 0h7M3 15h9m4 0h1"/><circle cx="12" cy="5" r="2"/><circle cx="8" cy="10" r="2"/><circle cx="14" cy="15" r="2"/></svg>显示设置</summary>
+          <div class="display-settings-panel">
+            <div class="unit-switch" id="tokenUnitSwitch" role="group" aria-label="Token 显示单位">
+              <span class="unit-switch-label">Token</span>
+              <button type="button" data-token-unit="raw" title="原始数量" data-no-i18n>个</button>
+              <button type="button" data-token-unit="qian" title="千 (×1,000)" data-no-i18n>千</button>
+              <button type="button" data-token-unit="k" title="k (×1,000)" data-no-i18n>k</button>
+              <button type="button" data-token-unit="wan" title="万 (×10,000)" data-no-i18n>万</button>
+              <button type="button" data-token-unit="w" title="w (×10,000)" data-no-i18n>w</button>
+              <button type="button" data-token-unit="baiwan" title="百万 (×1,000,000)" data-no-i18n>百万</button>
+              <button type="button" data-token-unit="m" title="m (×1,000,000)" data-no-i18n>m</button>
+            </div>
+            <div class="unit-switch" id="currencySwitch" role="group" aria-label="费用显示货币">
+              <span class="unit-switch-label">费用</span>
+              <button type="button" data-currency="USD" title="美元">USD</button>
+              <button type="button" data-currency="CNY" title="人民币（按汇率换算）">CNY</button>
+            </div>
+            <span class="rate-field hidden" id="usdCnyRateField" title="实时美元兑人民币汇率">
+              <span>1 USD =</span>
+              <b id="usdCnyRate" data-no-i18n>—</b>
+              <span>CNY</span>
+            </span>
+          </div>
+        </details>
         <button class="btn ghost connection-trigger" id="btnOpenConnection"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 7.4l2.9-2.9M9.9 4.7l2.9-2.9"/><path d="M6.6 6.2l7.2 7.2"/><path d="M7.6 7.2L5.4 9.4a3.3 3.3 0 0 0 4.7 4.7l2.2-2.2"/><path d="M5.4 14.6L3 17"/></svg>连接设置</button>
         <button class="btn primary" id="btnRefresh"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.4 13.1a6.2 6.2 0 1 1-.3-6.6"/><path d="M15.6 3.5v3.3h-3.3"/></svg>刷新</button>
       </div>
@@ -426,22 +431,28 @@
     </div>
 
     <div class="workspace-content">
-      <div class="tabs" id="tabs">
-        <button class="tab active" data-tab="overview"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 14.8a7.2 7.2 0 1 1 11.6 0"/><path d="M10 11.2l3.1-3.1"/><circle cx="10" cy="11.2" r="1.4" fill="currentColor" stroke="none"/><path d="M6.4 16.4h7.2"/></svg>概览</button>
-        <button class="tab" data-tab="keys"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.8" cy="13.2" r="3.4"/><path d="M9.2 10.8L16.2 3.8M14 6l1.9 1.9M12 8l1.5 1.5"/></svg>密钥管理</button>
-        <button class="tab" data-tab="pricing"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.9V4.8a1.6 1.6 0 0 1 1.6-1.6h4.1a1.6 1.6 0 0 1 1.13.47l6.2 6.2a1.6 1.6 0 0 1 0 2.26l-4.1 4.1a1.6 1.6 0 0 1-2.26 0l-6.2-6.2a1.6 1.6 0 0 1-.47-1.13Z"/><circle cx="6.8" cy="6.8" r="1.15" fill="currentColor" stroke="none"/></svg>模型价格</button>
-        <button class="tab" data-tab="usage"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4v11.2a1.3 1.3 0 0 0 1.3 1.3h11.7"/><path d="M7.7 13.2V9.8M11.1 13.2V5.6M14.5 13.2V7.8"/></svg>使用统计</button>
-        <button class="tab" data-tab="auth-quotas"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.7L15.8 5v4.3c0 3.7-2.45 6.85-5.8 8-3.35-1.15-5.8-4.3-5.8-8V5L10 2.7Z"/><path d="M7.4 10.1l1.8 1.8 3.5-3.6"/></svg>认证额度</button>
-      </div>
+      <nav class="tabs" id="tabs" aria-label="额度仪表盘">
+        <button type="button" class="tab active" data-tab="overview" aria-current="page" aria-controls="tab-overview"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 14.8a7.2 7.2 0 1 1 11.6 0"/><path d="M10 11.2l3.1-3.1"/><circle cx="10" cy="11.2" r="1.4" fill="currentColor" stroke="none"/><path d="M6.4 16.4h7.2"/></svg>概览</button>
+        <button type="button" class="tab" data-tab="keys" aria-controls="tab-keys"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.8" cy="13.2" r="3.4"/><path d="M9.2 10.8L16.2 3.8M14 6l1.9 1.9M12 8l1.5 1.5"/></svg>密钥管理</button>
+        <button type="button" class="tab" data-tab="pricing" aria-controls="tab-pricing"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.9V4.8a1.6 1.6 0 0 1 1.6-1.6h4.1a1.6 1.6 0 0 1 1.13.47l6.2 6.2a1.6 1.6 0 0 1 0 2.26l-4.1 4.1a1.6 1.6 0 0 1-2.26 0l-6.2-6.2a1.6 1.6 0 0 1-.47-1.13Z"/><circle cx="6.8" cy="6.8" r="1.15" fill="currentColor" stroke="none"/></svg>模型价格</button>
+        <button type="button" class="tab" data-tab="usage" aria-controls="tab-usage"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4v11.2a1.3 1.3 0 0 0 1.3 1.3h11.7"/><path d="M7.7 13.2V9.8M11.1 13.2V5.6M14.5 13.2V7.8"/></svg>使用统计</button>
+        <button type="button" class="tab" data-tab="auth-quotas" aria-controls="tab-auth-quotas"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.7L15.8 5v4.3c0 3.7-2.45 6.85-5.8 8-3.35-1.15-5.8-4.3-5.8-8V5L10 2.7Z"/><path d="M7.4 10.1l1.8 1.8 3.5-3.6"/></svg>认证额度</button>
+      </nav>
 
-  <section id="tab-overview" class="tabpane">
-    <div class="card filter-card overview-filter-card">
-      <div class="filter-heading">
-        <div>
-          <h2 class="panel-title"><span class="heading-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 4.2h13.2a.7.7 0 0 1 .54 1.15L12 11.3v4.1a.85.85 0 0 1-.46.75l-2.3 1.2a.6.6 0 0 1-.88-.53v-5.5L2.86 5.35a.7.7 0 0 1 .54-1.15Z"/></svg></span>筛选</h2>
+  <section id="tab-overview" class="tabpane" aria-labelledby="overviewTitle">
+    <div class="overview-heading">
+      <h2 id="overviewTitle">流量与成本</h2>
+      <span class="filter-state" id="overviewFilterState" hidden></span>
+      <div class="range-tools">
+        <div class="unit-switch quick-ranges" role="group" aria-label="时间范围" data-range-for="overview">
+          <button type="button" data-range="today" aria-pressed="true">今日</button>
+          <button type="button" data-range="7" aria-pressed="false">近 7 天</button>
+          <button type="button" data-range="30" aria-pressed="false">近 30 天</button>
         </div>
-        <span class="overview-filter-state" id="overviewFilterState">今日</span>
+        <button type="button" class="btn filter-toggle" aria-controls="overviewFilters" aria-expanded="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h14l-5 6v5l-4 2v-7L3 4Z"/></svg>筛选<span class="disclosure-chevron" aria-hidden="true"></span></button>
       </div>
+    </div>
+    <div class="card filter-card" id="overviewFilters" hidden>
       <div class="overview-filter-grid">
         <label>时间范围
           <select id="overviewRangeFilter">
@@ -488,7 +499,7 @@
       </div>
       <div class="actions overview-actions">
         <button class="btn ghost" id="btnResetOverview">重置</button>
-        <button class="btn primary" id="btnLoadOverview">刷新</button>
+        <button class="btn primary" id="btnLoadOverview">应用筛选</button>
       </div>
     </div>
     <div class="grid stats" id="overviewStats"></div>
@@ -583,13 +594,19 @@
   </section>
 
   <section id="tab-usage" class="tabpane hidden">
-    <div class="card filter-card">
-      <div class="filter-heading">
-        <div>
-          <h2 class="panel-title"><span class="heading-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 4.2h13.2a.7.7 0 0 1 .54 1.15L12 11.3v4.1a.85.85 0 0 1-.46.75l-2.3 1.2a.6.6 0 0 1-.88-.53v-5.5L2.86 5.35a.7.7 0 0 1 .54-1.15Z"/></svg></span>筛选</h2>
+    <div class="overview-heading">
+      <h2>使用统计</h2>
+      <span class="filter-state" id="usageFilterState" hidden></span>
+      <div class="range-tools">
+        <div class="unit-switch quick-ranges" role="group" aria-label="时间范围" data-range-for="usage">
+          <button type="button" data-range="today" aria-pressed="true">今日</button>
+          <button type="button" data-range="7" aria-pressed="false">近 7 天</button>
+          <button type="button" data-range="30" aria-pressed="false">近 30 天</button>
         </div>
-        <span class="filter-state" id="usageFilterState">今日</span>
+        <button type="button" class="btn filter-toggle" aria-controls="usageFilters" aria-expanded="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h14l-5 6v5l-4 2v-7L3 4Z"/></svg>筛选<span class="disclosure-chevron" aria-hidden="true"></span></button>
       </div>
+    </div>
+    <div class="card filter-card" id="usageFilters" hidden>
       <div class="filter-grid">
         <label>时间范围
           <select id="usageRangeFilter">
@@ -700,9 +717,16 @@
         <button type="button" class="btn" id="btnAuthQuotaBatchPage" title="应用本页" aria-label="应用本页"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="3.2" width="13.6" height="13.6" rx="3"/><path d="M6.8 10.2l2.1 2.1 4.3-4.5"/></svg>应用本页</button>
         <button type="button" class="btn ghost" id="btnAuthQuotaBatchFilter" title="应用筛选" aria-label="应用筛选"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 4.2h13.2a.7.7 0 0 1 .54 1.15L12 11.3v4.1a.85.85 0 0 1-.46.75l-2.3 1.2a.6.6 0 0 1-.88-.53v-5.5L2.86 5.35a.7.7 0 0 1 .54-1.15Z"/></svg>应用筛选</button>
       </div>
-      <button type="button" class="btn ghost" id="btnAuthRoutingSettings" title="选号策略与会话粘性"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.8" cy="10" r="1.9"/><circle cx="15.2" cy="5.4" r="1.9"/><circle cx="15.2" cy="14.6" r="1.9"/><path d="M6.7 10C9.8 10 10.2 5.4 13.3 5.4M6.7 10C9.8 10 10.2 14.6 13.3 14.6"/></svg>路由策略</button>
-      <button type="button" class="btn ghost" id="btnAuthWarmupSettings"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.1 2.7L4.5 11h5l-.9 6.3L15.5 9h-5l.6-6.3Z"/></svg>预热设置</button>
-      <button type="button" class="btn" id="btnRefreshAuthQuotaPage" title="请求上游刷新本页额度"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.4 13.1a6.2 6.2 0 1 1-.3-6.6"/><path d="M15.6 3.5v3.3h-3.3"/></svg>刷新本页</button>
+      <div class="auth-quota-toolbar-actions">
+        <button type="button" class="btn ghost" id="btnAuthRoutingSettings" title="选号策略与会话粘性"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.8" cy="10" r="1.9"/><circle cx="15.2" cy="5.4" r="1.9"/><circle cx="15.2" cy="14.6" r="1.9"/><path d="M6.7 10C9.8 10 10.2 5.4 13.3 5.4M6.7 10C9.8 10 10.2 14.6 13.3 14.6"/></svg>路由策略</button>
+        <button type="button" class="btn ghost" id="btnAuthWarmupSettings"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.1 2.7L4.5 11h5l-.9 6.3L15.5 9h-5l.6-6.3Z"/></svg>预热设置</button>
+        <button type="button" class="btn primary" id="btnRefreshAuthQuotaPage" title="请求上游刷新本页额度"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.4 13.1a6.2 6.2 0 1 1-.3-6.6"/><path d="M15.6 3.5v3.3h-3.3"/></svg>刷新本页</button>
+      </div>
+    </div>
+    <div class="sync-progress" id="quotaSyncProgress" role="status" hidden>
+      <span>正在同步</span>
+      <progress id="quotaSyncBar" aria-label="正在同步"></progress>
+      <strong id="quotaSyncCount"></strong>
     </div>
     <div id="authQuotaList" class="auth-quota-list"></div>
     <div class="usage-pagination" id="authQuotaPagination"></div>

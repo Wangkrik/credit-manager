@@ -26,6 +26,13 @@ type AuthWarmupRun struct {
 	ErrorCode      string     `json:"error_code,omitempty"`
 }
 
+func (s *Store) HasAuthWarmupRun(ctx context.Context, provider, authID, scheduleKey string) (bool, error) {
+	var exists bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM auth_warmup_runs
+		WHERE provider = ? AND auth_id = ? AND schedule_key = ?)`, provider, authID, scheduleKey).Scan(&exists)
+	return exists, err
+}
+
 // StartAuthWarmupRun atomically claims one provider/auth occurrence. The
 // false result means this due clock was already recorded.
 func (s *Store) StartAuthWarmupRun(ctx context.Context, run AuthWarmupRun) (bool, error) {

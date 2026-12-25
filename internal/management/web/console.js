@@ -16,6 +16,8 @@
     // Chrome, navigation & topbar
     'CPA 额度管理': { 'zh-TW':'CPA 額度管理', en:'CPA Credit Manager', ru:'Менеджер лимитов CPA' },
     '额度仪表盘': { 'zh-TW':'額度儀表板', en:'Credit Dashboard', ru:'Панель лимитов' },
+    '显示设置': { 'zh-TW':'顯示設定', en:'Display settings', ru:'Настройки отображения' },
+    '流量与成本': { 'zh-TW':'流量與成本', en:'Traffic and cost', ru:'Трафик и расходы' },
     'Token 显示单位': { 'zh-TW':'Token 顯示單位', en:'Token display unit', ru:'Единица токенов' },
     '原始数量': { 'zh-TW':'原始數量', en:'Raw count', ru:'Точное число' },
     '千 (×1,000)': { 'zh-TW':'千 (×1,000)', en:'Thousand (×1,000)', ru:'Тысячи (×1,000)' },
@@ -346,6 +348,9 @@
     '确认应用': { 'zh-TW':'確認套用', en:'Confirm apply', ru:'Применить' },
     '并发必须为非负整数': { 'zh-TW':'併發必須為非負整數', en:'Must be a non-negative integer', ru:'Должно быть целым ≥ 0' },
     '无可用认证': { 'zh-TW':'無可用認證', en:'No auths available', ru:'Нет доступных' },
+    '正在同步': { 'zh-TW':'正在同步', en:'Syncing', ru:'Синхронизация' },
+    '同步失败': { 'zh-TW':'同步失敗', en:'Sync failed', ru:'Ошибка синхронизации' },
+    '已跳过': { 'zh-TW':'已略過', en:'Skipped', ru:'Пропущено' },
     '同步本页': { 'zh-TW':'同步本頁', en:'Sync page', ru:'Синхр. страницу' },
     '加载中': { 'zh-TW':'載入中', en:'Loading', ru:'Загрузка' },
     '最新': { 'zh-TW':'最新', en:'Fresh', ru:'Актуально' },
@@ -472,6 +477,7 @@
     '清除': { 'zh-TW':'清除', en:'Clear', ru:'Очистить' },
     '此刻': { 'zh-TW':'此刻', en:'Now', ru:'Сейчас' },
     '请选择': { 'zh-TW':'請選擇', en:'Select option', ru:'Выбрать' },
+    'Token 范围': { 'zh-TW':'Token 範圍', en:'Token range', ru:'Диапазон токенов' },
     '费用范围': { 'zh-TW':'費用範圍', en:'Cost range', ru:'Диапазон цены' },
   };
   const textSources = new WeakMap();
@@ -780,7 +786,9 @@
     const unit = getTokenUnit();
     state.tokenUnit = unit;
     document.querySelectorAll('#tokenUnitSwitch [data-token-unit]').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.tokenUnit === unit);
+      const active = btn.dataset.tokenUnit === unit;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
     });
   }
 
@@ -845,7 +853,9 @@
     const currency = getCurrency();
     state.currency = currency;
     document.querySelectorAll('#currencySwitch [data-currency]').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.currency === currency);
+      const active = btn.dataset.currency === currency;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
     });
     const rateField = $('usdCnyRateField');
     const rateValue = $('usdCnyRate');
@@ -1940,7 +1950,10 @@
     // toolbar; refreshActiveTab then updates them in place.
     if (tab === 'auth-quotas') paintAuthQuotasFromCache();
     document.querySelectorAll('.tab').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.tab === tab);
+      const active = btn.dataset.tab === tab;
+      btn.classList.toggle('active', active);
+      if (active) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
     });
     document.querySelectorAll('.tabpane').forEach(pane => {
       pane.classList.toggle('hidden', pane.id !== 'tab-' + tab);
@@ -2463,11 +2476,7 @@
     }
     const stats = $('overviewStats');
     if (stats) stats.innerHTML = '';
-    const filterState = $('overviewFilterState');
-    if (filterState) {
-      const range = $('overviewRangeFilter');
-      filterState.textContent = (range && range.selectedOptions[0] && range.selectedOptions[0].textContent.trim()) || t('今日');
-    }
+    renderFilterState('overview', []);
     const modelCount = $('overviewModelCount');
     if (modelCount) {
       modelCount.textContent = '';
@@ -2495,8 +2504,7 @@
     });
     const authQuotaList = $('authQuotaList');
     if (authQuotaList) authQuotaList.removeAttribute('aria-busy');
-    const usageFilter = $('usageFilterState');
-    if (usageFilter) usageFilter.textContent = t('今日');
+    renderFilterState('usage', []);
     const catalogStatus = $('modelCatalogStatus');
     if (catalogStatus) catalogStatus.textContent = t('禁用后无法调用，也不会出现在客户端模型列表中。');
     ['keysCount', 'modelCatalogCount', 'usageByKeyCount', 'usageByModelCount', 'usageRecentCount'].forEach(id => {
@@ -2546,6 +2554,8 @@
     state.authQuotaName = '';
     state.authQuotaPage = 1;
     state.authQuotaPageRefreshing = false;
+    $('quotaSyncProgress').hidden = true;
+    $('btnRefreshAuthQuotaPage').disabled = false;
     state.allKeys = [];
     state.usedAuths = [];
     state.modelPrices = {};
@@ -2631,7 +2641,7 @@
     const sign = offset >= 0 ? '+' : '-';
     const abs = Math.abs(offset);
     const utc = 'UTC' + sign + String(Math.floor(abs / 60)).padStart(2, '0') + ':' + String(abs % 60).padStart(2, '0');
-    return '（' + (zone ? zone + ' ' : '') + utc + '）';
+    return ' · ' + (zone ? zone + ' ' : '') + utc;
   }
 
   // Trend charts use server-side hourly buckets (all matching rows) so they are
@@ -2827,7 +2837,7 @@
         (totalCacheRelated > 0 ? trendMetric('命中', avgHit.toFixed(1) + '%', ct.hit, '', '缓存命中率', true) : '')
       : '';
     $('overviewTrendHint').textContent = points.length
-      ? points.length + ' ' + trendGrainUnit(grain) + trendZoneSuffix()
+      ? points.length + ' ' + t(trendGrainUnit(grain)) + trendZoneSuffix()
       : '';
     syncTrendGrainSwitch();
     renderOverviewLineChart({
@@ -2875,7 +2885,7 @@
     const total = points.reduce((sum, point) => sum + point.cost, 0);
     $('overviewCostTrendTotal').innerHTML = points.length ? trendMetric('费用', formatMoney(total), ct.cost, '', '费用') : '';
     $('overviewCostTrendHint').textContent = points.length
-      ? points.length + ' ' + trendGrainUnit(grain) + trendZoneSuffix()
+      ? points.length + ' ' + t(trendGrainUnit(grain)) + trendZoneSuffix()
       : '';
     syncTrendGrainSwitch();
     renderOverviewLineChart({
@@ -3090,6 +3100,17 @@
     refreshCustomControl(select);
   }
 
+  function renderFilterState(kind, labels) {
+    const range = $(kind + 'RangeFilter').value;
+    const group = document.querySelector('[data-range-for="' + kind + '"]');
+    group.querySelectorAll('[data-range]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.range === range));
+    });
+    const badge = $(kind + 'FilterState');
+    badge.textContent = labels.join(' · ');
+    badge.hidden = !labels.length || (labels.length === 1 && !!group.querySelector('[aria-pressed="true"]'));
+  }
+
   function renderOverview(data) {
     const keys = (data.keys || []).filter(key => !key.revoked_at);
     const items = data.recent_usage || [];
@@ -3105,17 +3126,17 @@
     const filter = getOverviewFilterValues();
     const rangeText = $('overviewRangeFilter').selectedOptions[0].textContent;
     const labels = [rangeText];
-    if (filter.plugin_key_id) labels.push('密钥');
-    if (filter.auth_id || filter.auth_index || filter.auth_account) labels.push('账号');
-    if (filter.model) labels.push('模型: ' + filter.model);
-    if (filter.source) labels.push('来源: ' + filter.source);
-    $('overviewFilterState').textContent = labels.join(' · ');
+    if (filter.plugin_key_id) labels.push(t('密钥'));
+    if (filter.auth_id || filter.auth_index || filter.auth_account) labels.push(t('账号'));
+    if (filter.model) labels.push(t('模型') + ': ' + filter.model);
+    if (filter.source) labels.push(t('来源') + ': ' + filter.source);
+    renderFilterState('overview', labels);
     $('overviewStats').innerHTML = [
-      ['key', '密钥 / 可用', keys.length + ' / ' + activeKeys],
+      ['coin', '费用', formatMoney(totalSpend)],
       ['activity', '请求数', totalReq.toLocaleString()],
       ['layers', 'Token', formatTokens(totalTokens)],
-      ['coin', '费用', formatMoney(totalSpend)],
       ['cpu', '模型数', (Array.isArray(data.usage_by_model) ? data.usage_by_model.length : overviewModelUsage(items).length).toLocaleString()],
+      ['key', '密钥 / 可用', keys.length + ' / ' + activeKeys],
     ].map(([icon, k, v]) => '<div class="stat"><div class="k"><span class="stat-icon" aria-hidden="true">'+uiIcon(icon)+'</span>'+esc(k)+'</div><div class="v">'+esc(v)+'</div></div>').join('');
     renderOverviewTrend(overviewTrendSource());
     renderOverviewCostTrend(overviewTrendSource());
@@ -4971,14 +4992,14 @@
     const filter = getUsageFilterValues();
     const rangeText = $('usageRangeFilter').selectedOptions[0].textContent;
     if (rangeText) filterLabels.push(rangeText);
-    if (filter.plugin_key_id) filterLabels.push('密钥');
-    if (filter.auth_id || filter.auth_index || filter.auth_account) filterLabels.push('账号');
-    if (filter.model) filterLabels.push('模型: ' + filter.model);
-    if (filter.source) filterLabels.push('来源: ' + filter.source);
+    if (filter.plugin_key_id) filterLabels.push(t('密钥'));
+    if (filter.auth_id || filter.auth_index || filter.auth_account) filterLabels.push(t('账号'));
+    if (filter.model) filterLabels.push(t('模型') + ': ' + filter.model);
+    if (filter.source) filterLabels.push(t('来源') + ': ' + filter.source);
     if (filter.result) filterLabels.push(t('结果') + ': ' + filter.result);
-    if (filter.min_cost_micro_usd || filter.max_cost_micro_usd) filterLabels.push('费用范围');
-    if (filter.min_tokens || filter.max_tokens) filterLabels.push('Token 范围');
-    $('usageFilterState').textContent = filterLabels.length ? filterLabels.join(' · ') : '今日';
+    if (filter.min_cost_micro_usd || filter.max_cost_micro_usd) filterLabels.push(t('费用范围'));
+    if (filter.min_tokens || filter.max_tokens) filterLabels.push(t('Token 范围'));
+    renderFilterState('usage', filterLabels);
 
     $('usageByKey').innerHTML = byKey.length ? '<div class="table-scroll"><table><thead><tr><th>密钥</th><th>请求数</th><th>费用</th><th>输入 / 输出</th></tr></thead><tbody>' +
       byKey.map(x => '<tr><td><div><strong>'+esc(x.label||'(无标签)')+'</strong></div></td><td>'+esc(x.req)+'</td><td title="'+esc(moneyTitle(x.cost))+'">'+esc(formatMoney(x.cost))+'</td><td title="'+esc(tokenTitle(x.inn)+' / '+tokenTitle(x.out))+'">'+esc(formatTokens(x.inn))+' / '+esc(formatTokens(x.out))+'</td></tr>').join('') +
@@ -5918,9 +5939,10 @@
     const key = authQuotaItemKey(item);
     const provider = String(authQuotaValue(item, 'provider') || '');
     const idx = items.findIndex(existing => authQuotaItemKey(existing) === key && String(authQuotaValue(existing, 'provider') || '') === provider);
-    if (idx < 0) return;
+    if (idx < 0) return false;
     items[idx] = item;
     state.authQuotas = Object.assign({}, current, { items });
+    return true;
   }
   function parseAuthQuotaConcurrency(raw) {
     const text = String(raw || '').trim();
@@ -6041,27 +6063,29 @@
     }
   }
   async function refreshAuthQuota(itemKey, provider, authID, authIndex, options) {
-    if (!itemKey || state.authQuotaRefreshing[itemKey]) return;
+    if (!itemKey || state.authQuotaRefreshing[itemKey] || state.authQuotaWarming[itemKey]) return;
     // Gate on authQuotaEpoch (not tabLoadSeq) so a concurrent overview/usage
     // reload or tab switch cannot discard this card's upstream result.
     const epoch = state.authQuotaEpoch;
     let refreshed = false;
+    let updatedCard = false;
     state.authQuotaRefreshing[itemKey] = true;
     if (state.currentTab === 'auth-quotas') renderAuthQuotas();
     try {
       const result = await api('POST', 'credit-manager/auth-quotas/refresh', { provider, auth_id: authID, auth_index: authIndex });
       if (epoch !== state.authQuotaEpoch) return;
       const item = authQuotaValue(result, 'item') || result;
-      if (item) replaceAuthQuotaItem(item);
-      refreshed = true;
+      updatedCard = !!item && replaceAuthQuotaItem(item);
+      refreshed = authQuotaValue(item, 'status') === 'fresh';
     } finally {
       delete state.authQuotaRefreshing[itemKey];
       if (epoch === state.authQuotaEpoch && state.currentTab === 'auth-quotas') renderAuthQuotas();
     }
     // Reconcile with the saved page so a refresh is visible even when the
     // returned item cannot be matched against the currently rendered card.
-    if (refreshed && (!options || options.reconcile !== false) && epoch === state.authQuotaEpoch) await loadAuthQuotas();
-    if (refreshed && (!options || !options.silent)) flash('已同步', true);
+    if (refreshed && !updatedCard && (!options || options.reconcile !== false) && epoch === state.authQuotaEpoch) await loadAuthQuotas();
+    if (!options || !options.silent) flash(refreshed ? '已同步' : '同步失败', refreshed);
+    return refreshed;
   }
   async function warmupAuthQuota(itemKey, provider, authID, authIndex) {
     if (!itemKey || state.authQuotaWarming[itemKey] || state.authQuotaRefreshing[itemKey]) return;
@@ -6071,21 +6095,10 @@
     try {
       const models = await fetchAuthWarmupModels(authID);
       const result = await api('POST', 'credit-manager/auth-quotas/warmup', { provider, auth_id: authID, auth_index: authIndex, models });
-      if (epoch === state.authQuotaEpoch) {
-        const item = authQuotaValue(result, 'item') || result;
-        if (item) replaceAuthQuotaItem(item);
-      }
-      // Clear the temporary button state before list reload; otherwise the
-      // fresh card is rendered with the stale "warming" flag.
+      if (epoch !== state.authQuotaEpoch) return;
+      const item = authQuotaValue(result, 'item') || result;
       delete state.authQuotaWarming[itemKey];
-      if (epoch === state.authQuotaEpoch) {
-        try {
-          await loadAuthQuotas();
-        } catch (error) {
-          if (state.currentTab === 'auth-quotas') renderAuthQuotas();
-          throw error;
-        }
-      }
+      if (!item || !replaceAuthQuotaItem(item)) await loadAuthQuotas();
       flash('预热完成', true);
     } finally {
       delete state.authQuotaWarming[itemKey];
@@ -6395,29 +6408,55 @@
     // Capture epoch only — do not bump tabLoadSeq (that cancels overview/usage).
     const epoch = state.authQuotaEpoch;
     const btn = $('btnRefreshAuthQuotaPage');
-    state.authQuotaPageRefreshing = true;
-    if (btn) btn.disabled = true;
+    const progress = $('quotaSyncProgress');
+    const bar = $('quotaSyncBar');
+    let next = 0, synced = 0, failed = 0, skipped = 0;
+    function showProgress() {
+      bar.value = synced + failed + skipped;
+      $('quotaSyncCount').textContent = bar.value + ' / ' + items.length;
+    }
+    state.authQuotaPageRefreshing = { epoch };
+    btn.disabled = true;
+    bar.max = items.length;
+    showProgress();
+    progress.hidden = false;
     renderAuthQuotas();
     try {
-      for (const item of items) {
-        if (epoch !== state.authQuotaEpoch || state.currentTab !== 'auth-quotas') return;
-        try {
-          await refreshAuthQuota(
-            authQuotaItemKey(item),
-            authQuotaValue(item, 'provider') || '',
-            authQuotaValue(item, 'auth_id') || '',
-            authQuotaValue(item, 'auth_index') || '',
-            { silent: true, reconcile: false }
-          );
-        } catch (_) {}
+      async function refreshNext() {
+        while (next < items.length && epoch === state.authQuotaEpoch && state.currentTab === 'auth-quotas') {
+          const item = items[next++];
+          try {
+            const fresh = await refreshAuthQuota(
+              authQuotaItemKey(item),
+              authQuotaValue(item, 'provider') || '',
+              authQuotaValue(item, 'auth_id') || '',
+              authQuotaValue(item, 'auth_index') || '',
+              { silent: true, reconcile: false }
+            );
+            if (fresh === undefined) skipped++;
+            else if (fresh) synced++;
+            else failed++;
+          } catch (_) {
+            failed++;
+          }
+          if (epoch === state.authQuotaEpoch) showProgress();
+        }
       }
+      await Promise.all(Array.from({ length: Math.min(4, items.length) }, refreshNext));
       if (epoch !== state.authQuotaEpoch || state.currentTab !== 'auth-quotas') return;
       await loadAuthQuotas();
-      flash('已同步', true);
+      if (epoch !== state.authQuotaEpoch || state.currentTab !== 'auth-quotas') return;
+      const parts = [t('已同步') + ' ' + synced + ' / ' + items.length];
+      if (failed) parts.push(t('同步失败') + ' ' + failed);
+      if (skipped) parts.push(t('已跳过') + ' ' + skipped);
+      flash(parts.join(' · '), !failed);
     } finally {
-      state.authQuotaPageRefreshing = false;
-      if (btn) btn.disabled = false;
-      if (epoch === state.authQuotaEpoch && state.currentTab === 'auth-quotas') renderAuthQuotas();
+      if (state.authQuotaPageRefreshing.epoch === epoch) {
+        state.authQuotaPageRefreshing = false;
+        progress.hidden = true;
+        btn.disabled = false;
+        if (state.currentTab === 'auth-quotas') renderAuthQuotas();
+      }
     }
   }
   async function reload() {
@@ -6578,6 +6617,16 @@
   window.addEventListener('resize', resizeOverviewCharts);
   $('btnCloseFlash').addEventListener('click', clearFlash);
   $('btnOpenConnection').addEventListener('click', openConnectionModal);
+  const displaySettings = $('displaySettings');
+  document.addEventListener('click', event => {
+    if (displaySettings.open && !displaySettings.contains(event.target)) displaySettings.open = false;
+  });
+  displaySettings.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !displaySettings.open) return;
+    event.stopPropagation();
+    displaySettings.open = false;
+    displaySettings.querySelector('summary').focus();
+  });
   $('btnCloseConnection').addEventListener('click', closeConnectionModal);
   $('connectionModal').addEventListener('click', event => {
     if (event.target === $('connectionModal')) closeConnectionModal();
@@ -6908,6 +6957,36 @@
       settleDataSkeletons(e.message);
       flash(e.message, false);
     }
+  });
+  document.querySelectorAll('.filter-toggle').forEach(button => {
+    const panel = $(button.getAttribute('aria-controls'));
+    button.addEventListener('click', () => {
+      panel.hidden = !panel.hidden;
+      button.setAttribute('aria-expanded', String(!panel.hidden));
+    });
+  });
+  document.querySelectorAll('[data-range-for]').forEach(group => {
+    const kind = group.dataset.rangeFor;
+    const range = $(kind + 'RangeFilter');
+    let latest;
+    group.addEventListener('click', async event => {
+      const button = event.target.closest('[data-range]');
+      if (!button) return;
+      range.value = button.dataset.range;
+      range.dispatchEvent(new Event('change', { bubbles: true }));
+      // Ignore earlier responses if a second range is requested before the first completes.
+      const seq = ++state.tabLoadSeq;
+      latest = seq;
+      group.setAttribute('aria-busy', 'true');
+      try {
+        if (kind === 'overview') await loadOverviewBundle();
+        else await loadUsage(true);
+      } catch (e) {
+        if (seq === state.tabLoadSeq) flash(e.message, false);
+      } finally {
+        if (seq === latest) group.removeAttribute('aria-busy');
+      }
+    });
   });
   $('overviewRangeFilter').addEventListener('change', setOverviewRangeVisibility);
   $('usageRangeFilter').addEventListener('change', setUsageRangeVisibility);

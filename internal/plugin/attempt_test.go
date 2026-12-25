@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/yuluo688/credit-manager/internal/money"
 	"github.com/yuluo688/credit-manager/internal/service"
@@ -137,7 +138,10 @@ func TestExecuteUpstreamErrorSettlesZeroCost(t *testing.T) {
 	oldHost := HostCall
 	defer func() { HostCall = oldHost }()
 	HostCall = func(method string, raw []byte) ([]byte, int, error) {
-		return nil, 0, fmt.Errorf("upstream boom")
+		response, err := json.Marshal(envelope{Error: &pluginabi.Error{
+			Code: "host_call_failed", Message: "upstream limit", HTTPStatus: http.StatusTooManyRequests, RetryAfterSeconds: 12,
+		}})
+		return response, 1, err
 	}
 	body := []byte(`{"model":"upstream-err","max_tokens":1,"messages":[{"role":"user","content":"hi"}]}`)
 	raw, err := json.Marshal(rpcExecutorRequest{ExecutorRequest: pluginapi.ExecutorRequest{
@@ -151,13 +155,16 @@ func TestExecuteUpstreamErrorSettlesZeroCost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var envelope map[string]any
-	if err := json.Unmarshal(resp, &envelope); err != nil {
+	var reply envelope
+	if err := json.Unmarshal(resp, &reply); err != nil {
 		t.Fatal(err)
+	}
+	if reply.OK || reply.Error == nil || reply.Error.HTTPStatus != http.StatusTooManyRequests || reply.Error.RetryAfterSeconds != 12 {
+		t.Fatalf("expected structured 429 upstream failure, got %s", resp)
 	}
 	entries, err := svc.Store().ListUsage(ctx, store.UsageFilter{PluginKeyID: key.ID, Limit: 5})
 	if err != nil || len(entries) != 1 {
-		t.Fatalf("list usage: %v %#v envelope=%v", err, entries, envelope)
+		t.Fatalf("list usage: %v %#v response=%s", err, entries, resp)
 	}
 	if entries[0].CostMicroUSD != 0 || entries[0].Source != service.SourceAttemptFailed {
 		t.Fatalf("entry = %#v", entries[0])
@@ -188,8 +195,16 @@ func TestReserveRejectedRecordsLedger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := execute(raw); err != nil {
+	resp, err := execute(raw)
+	if err != nil {
 		t.Fatal(err)
+	}
+	var reply envelope
+	if err := json.Unmarshal(resp, &reply); err != nil {
+		t.Fatal(err)
+	}
+	if reply.OK || reply.Error == nil || reply.Error.HTTPStatus != http.StatusForbidden || reply.Error.Code != "request_scoped" {
+		t.Fatalf("expected request-scoped 403, got %s", resp)
 	}
 	entries, err := svc.Store().ListUsage(ctx, store.UsageFilter{PluginKeyID: key.ID, Limit: 5})
 	if err != nil || len(entries) != 1 {
@@ -250,24 +265,47 @@ func TestRunStreamHTTPStatusErrorPreservesStatusSummary(t *testing.T) {
 	}
 	oldHost := HostCall
 	defer func() { HostCall = oldHost }()
+	streamClosed := make(chan rpcStreamCloseRequest, 1)
 	HostCall = func(method string, raw []byte) ([]byte, int, error) {
 		switch method {
 		case pluginabi.MethodHostModelExecuteStream:
-			result, _ := json.Marshal(pluginapi.HostModelStreamResponse{StatusCode: http.StatusTooManyRequests, StreamID: "s-429"})
+			result, _ := json.Marshal(pluginapi.HostModelStreamResponse{
+				StatusCode: http.StatusTooManyRequests, StreamID: "s-429",
+				Headers: http.Header{"Retry-After": []string{"7"}},
+			})
 			return mustMarshalEnvelopeOK(result), 0, nil
 		case pluginabi.MethodHostModelStreamClose:
+			return mustMarshalEnvelopeOK([]byte(`{}`)), 0, nil
+		case pluginabi.MethodHostStreamClose:
+			var req rpcStreamCloseRequest
+			if err := json.Unmarshal(raw, &req); err != nil {
+				return nil, 1, err
+			}
+			streamClosed <- req
 			return mustMarshalEnvelopeOK([]byte(`{}`)), 0, nil
 		default:
 			return nil, 0, fmt.Errorf("unexpected host method %s", method)
 		}
 	}
 	body := []byte(`{"model":"gpt-6.2-sol","stream":true,"max_tokens":1,"messages":[{"role":"user","content":"hi"}]}`)
-	err = runStream(ctx, svc, rpcExecutorRequest{ExecutorRequest: pluginapi.ExecutorRequest{
+	raw, err := json.Marshal(rpcExecutorRequest{StreamID: "downstream", ExecutorRequest: pluginapi.ExecutorRequest{
 		Model: "gpt-6.2-sol", SourceFormat: "openai-response", Format: "openai-response", Stream: true,
 		Headers: http.Header{"Authorization": []string{"Bearer " + material.Plaintext}}, Payload: body,
-	}}, "downstream", "")
-	if err == nil {
-		t.Fatal("expected error for 429 stream status")
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := HandleMethod(pluginabi.MethodExecutorExecuteStream, raw); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case closeReq := <-streamClosed:
+		if closeReq.StreamID != "downstream" || closeReq.Error == "" || closeReq.ErrorDetail == nil ||
+			closeReq.ErrorDetail.HTTPStatus != http.StatusTooManyRequests || closeReq.ErrorDetail.RetryAfterSeconds != 7 {
+			t.Fatalf("expected stream close with structured 429, got %+v", closeReq)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("stream did not close")
 	}
 	entries, err := svc.Store().ListUsage(ctx, store.UsageFilter{PluginKeyID: key.ID, Limit: 5})
 	if err != nil || len(entries) != 1 {

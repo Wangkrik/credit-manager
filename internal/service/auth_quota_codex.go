@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func codex(ctx context.Context, s AuthQuotaSource, cb string, c quotaCredentials) (quotaSnapshot, error) {
+func codex(ctx context.Context, s AuthQuotaSource, cb string, c quotaCredentials, windowsOnly bool) (quotaSnapshot, error) {
 	h := headers(c.token)
 	h.Set("User-Agent", "credit-manager")
 	if c.accountID != "" {
@@ -22,23 +22,37 @@ func codex(ctx context.Context, s AuthQuotaSource, cb string, c quotaCredentials
 		return quotaSnapshot{}, fmt.Errorf("codex quota response has no recognized windows")
 	}
 	snap := quotaSnapshot{Plan: findText(d, "plan_type", "planType", "plan"), Windows: w}
+	if windowsOnly {
+		return snap, nil
+	}
 	// Same headers the Codex desktop client sends; read-only GETs only. Never
 	// call rate-limit-reset-credits/consume from here.
 	ch := h.Clone()
 	ch.Set("OpenAI-Beta", "codex-1")
 	ch.Set("Originator", "Codex Desktop")
+	type historyResult struct {
+		periods []codexPlanPeriod
+		status  string
+	}
+	historyDone := make(chan historyResult, 1)
+	historyHeaders := ch.Clone()
+	go func() {
+		history, err := request(ctx, s, cb, "GET", "https://chatgpt.com/backend-api/wham/usage/plan_limit_history?days=7", historyHeaders, nil)
+		if err != nil {
+			// This optional endpoint returns 404 on most plans.
+			historyDone <- historyResult{status: truncateQuotaDiag(err.Error())}
+			return
+		}
+		periods := parseCodexPlanHistory(history)
+		historyDone <- historyResult{periods: periods, status: fmt.Sprintf("ok: %d periods", len(periods))}
+	}()
 	if credits, e := request(ctx, s, cb, "GET", "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits", ch, nil); e == nil {
 		snap.ResetCredits = number(credits, "available_count", "availableCount")
 		snap.ResetCreditList = parseCodexResetCredits(credits)
 		snap.resetCreditsFetched = true
 	}
-	if history, e := request(ctx, s, cb, "GET", "https://chatgpt.com/backend-api/wham/usage/plan_limit_history?days=7", ch, nil); e == nil {
-		snap.planHistory = parseCodexPlanHistory(history)
-		snap.PlanHistoryStatus = fmt.Sprintf("ok: %d periods", len(snap.planHistory))
-	} else {
-		// Optional endpoint (404 on most plans); keep the outcome for diagnostics only.
-		snap.PlanHistoryStatus = truncateQuotaDiag(e.Error())
-	}
+	history := <-historyDone
+	snap.planHistory, snap.PlanHistoryStatus = history.periods, history.status
 	return snap, nil
 }
 func codexPayload(d map[string]any) map[string]any {

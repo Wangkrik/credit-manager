@@ -24,7 +24,12 @@
     'tk- 开头的密钥': { 'zh-TW':'tk- 開頭的密鑰', en:'tk- key', ru:'Ключ tk-' },
     '查询': { 'zh-TW':'查詢', en:'Look up', ru:'Проверить' },
     '请选择': { 'zh-TW':'請選擇', en:'Select', ru:'Выберите' },
-    '记住密钥': { 'zh-TW':'記住密鑰', en:'Remember key', ru:'Запомнить' },
+    '在此设备上记住密钥': { 'zh-TW':'在此裝置上記住密鑰', en:'Remember key on this device', ru:'Запомнить ключ на этом устройстве' },
+    '取消': { 'zh-TW':'取消', en:'Cancel', ru:'Отмена' },
+    '显示设置': { 'zh-TW':'顯示設定', en:'Display settings', ru:'Отображение' },
+    '剩余额度': { 'zh-TW':'剩餘額度', en:'Available balance', ru:'Остаток' },
+    '已用': { 'zh-TW':'已用', en:'Used', ru:'Использовано' },
+    '累计用量': { 'zh-TW':'累計用量', en:'Total spend', ru:'Всего потрачено' },
     '更换密钥': { 'zh-TW':'更換密鑰', en:'Switch key', ru:'Сменить ключ' },
     '额度使用': { 'zh-TW':'額度使用', en:'Quota', ru:'Лимиты' },
     '含在途预占': { 'zh-TW':'含在途預占', en:'Includes holds', ru:'С резервами' },
@@ -144,7 +149,13 @@
   const TOKEN_UNITS={raw:{div:1,suffix:'',maxFrac:0},qian:{div:1e3,suffix:'千',maxFrac:2},k:{div:1e3,suffix:'k',maxFrac:2},wan:{div:1e4,suffix:'万',maxFrac:2},w:{div:1e4,suffix:'w',maxFrac:2},baiwan:{div:1e6,suffix:'百万',maxFrac:2},m:{div:1e6,suffix:'m',maxFrac:2}}, TOKEN_UNIT_KEY='credit-manager.token-unit', CURRENCY_KEY='credit-manager.currency', USD_CNY_RATE_KEY='credit-manager.usd-cny-rate', DEFAULT_USD_CNY_RATE=7.2;
   let tokenUnit=TOKEN_UNITS[localStorage.getItem(TOKEN_UNIT_KEY)]?localStorage.getItem(TOKEN_UNIT_KEY):'raw', currency=localStorage.getItem(CURRENCY_KEY)==='CNY'?'CNY':'USD', usdCnyRate=Math.max(0.0001,Number(localStorage.getItem(USD_CNY_RATE_KEY))||DEFAULT_USD_CNY_RATE);
   const count = value => { const n=Number(value); return Number.isFinite(n)?Math.round(n).toLocaleString():'—'; }, tokens = value => { const n=Number(value); if(!Number.isFinite(n))return '—'; const unit=TOKEN_UNITS[tokenUnit], scaled=n/unit.div, abs=Math.abs(scaled), maxFrac=abs>0&&abs<.01?6:(abs>=100?1:unit.maxFrac); return scaled.toLocaleString(undefined,{maximumFractionDigits:maxFrac})+unit.suffix; }, tokenValue = value => tokens(value)+' Token', money = value => { const usd=Number(value||0)/1e6; if(currency==='CNY') { const abs=Math.abs(usd*usdCnyRate), maxFrac=abs>=100?2:(abs>=1?3:4); return '¥'+(usd*usdCnyRate).toLocaleString(undefined,{maximumFractionDigits:maxFrac}); } return '$'+usd.toLocaleString(undefined,{maximumFractionDigits:6}); }, usd = value => money(value), esc = v => String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  function syncDisplayControls() { document.querySelectorAll('#tokenUnitSwitch [data-token-unit]').forEach(button=>button.classList.toggle('active',button.dataset.tokenUnit===tokenUnit)); document.querySelectorAll('#currencySwitch [data-currency]').forEach(button=>button.classList.toggle('active',button.dataset.currency===currency)); $('usdCnyRateField').classList.toggle('hidden',currency!=='CNY'); if($('usdCnyRate')) $('usdCnyRate').textContent=formatUsdCnyRate(usdCnyRate); }
+  function syncDisplayControls() {
+    document.querySelectorAll('[data-token-unit], [data-currency]').forEach(button => {
+      const active = button.dataset.tokenUnit === tokenUnit || button.dataset.currency === currency;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    $('usdCnyRateField').classList.toggle('hidden',currency!=='CNY'); if($('usdCnyRate')) $('usdCnyRate').textContent=formatUsdCnyRate(usdCnyRate); }
    function formatUsdCnyRate(value) { const n=Math.max(0.0001,Number(value)||DEFAULT_USD_CNY_RATE); return n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); }
    function fxURL(refresh) { return location.pathname.replace(/\/lookup\/?$/,'/fx/usd-cny')+(refresh?'?refresh=1':''); }
    async function fetchUsdCnyRate(refresh) { const field=$('usdCnyRateField'), valueEl=$('usdCnyRate'); try { const response=await fetch(fxURL(refresh),{cache:'no-store',headers:{Accept:'application/json'}}), result=await response.json(), next=Number(result&&result.usd_to_cny); if(!response.ok||!Number.isFinite(next)||next<=0) throw new Error((result&&result.error)||'汇率获取失败'); usdCnyRate=next; localStorage.setItem(USD_CNY_RATE_KEY,String(next)); if(valueEl) valueEl.textContent=formatUsdCnyRate(next); if(field){ const asOf=result.fetched_at?new Date(result.fetched_at).toLocaleString():''; field.title=t('实时美元兑人民币汇率')+(asOf?' · '+asOf:''); } refreshDisplayUnits(); } catch(_) { if(valueEl) valueEl.textContent=formatUsdCnyRate(usdCnyRate); if(field) field.title=t('汇率获取失败，已使用上次汇率'); } }
@@ -180,7 +191,20 @@
     };
     return icons[name] || '';
   }
-  function quota(name, used, maximum, detail, wide=false) { const card='quota-card'+(wide?' wide':''); if (!Number(maximum||0)) return '<div class="'+card+'"><div class="quota-top"><span class="quota-name">'+esc(t(name))+'</span><span class="unlimited">'+esc(t('不限制'))+'</span></div><div class="quota-used">'+money(used)+'</div><div class="quota-detail">'+esc(t(detail))+'</div></div>'; const percent = Math.min(100,Math.max(0,Number(used)/Number(maximum)*100)), tone = percent>=90?'danger':percent>=70?'warn':''; return '<div class="'+card+'"><div class="quota-top"><span class="quota-name">'+esc(t(name))+'</span><span class="quota-cap">'+percent.toFixed(0)+'%</span></div><div class="quota-used">'+money(used)+'<small>/ '+money(maximum)+'</small></div><div class="quota-detail">'+esc(t('剩余'))+' '+money(Math.max(0,Number(maximum)-Number(used)))+'</div><div class="progress '+tone+'"><i style="width:'+percent+'%"></i></div></div>'; }
+  function balance(used, limit) {
+    const cap = Number(limit || 0);
+    const percent = cap ? Math.min(100, Math.max(0, used / cap * 100)) : 0;
+    const tone = percent >= 90 ? 'danger' : percent >= 70 ? 'warn' : '';
+    const title = cap ? '剩余额度' : '累计用量';
+    const detail = cap ? t('已用') + ' ' + money(used) + ' / ' + money(cap) : t('不限制');
+    return '<div class="quota-card wide">'
+      + '<div class="quota-top"><span class="quota-name">' + esc(t(title)) + '</span><span class="heading-icon">' + uiIcon('wallet') + '</span></div>'
+      + '<div class="quota-used">' + money(cap ? Math.max(0, cap - used) : used) + '</div>'
+      + '<div class="quota-detail">' + esc(detail) + (cap ? ' · ' + percent.toFixed(0) + '%' : '') + '</div>'
+      + (cap ? '<div class="progress ' + tone + '"><i style="width:' + percent + '%"></i></div>' : '')
+      + '</div>';
+  }
+  function quota(name, used, maximum, detail) { if (!Number(maximum||0)) return '<div class="quota-card"><div class="quota-top"><span class="quota-name">'+esc(t(name))+'</span><span class="unlimited">'+esc(t('不限制'))+'</span></div><div class="quota-used">'+money(used)+'</div><div class="quota-detail">'+esc(t(detail))+'</div></div>'; const percent = Math.min(100,Math.max(0,Number(used)/Number(maximum)*100)), tone = percent>=90?'danger':percent>=70?'warn':''; return '<div class="quota-card"><div class="quota-top"><span class="quota-name">'+esc(t(name))+'</span><span class="quota-cap">'+percent.toFixed(0)+'%</span></div><div class="quota-used">'+money(used)+'<small>/ '+money(maximum)+'</small></div><div class="quota-detail">'+esc(t('剩余'))+' '+money(Math.max(0,Number(maximum)-Number(used)))+'</div><div class="progress '+tone+'"><i style="width:'+percent+'%"></i></div></div>'; }
   function tokenPeriodBar(label, used, period) {
     const cap = Number(period && period.tokens || 0);
     const usedN = Number(used||0);
@@ -284,8 +308,33 @@
   function renderRecentPagination(pagination) { const p=pagination||{}, page=Number(p.page||1), size=Number(p.page_size||recentPageSize), total=Number(p.total||0), pages=Math.max(Number(p.total_pages||0),1), start=total?(page-1)*size+1:0, end=Math.min(page*size,total); recentPage=page; recentPageSize=size; const summary=count(start)+'–'+count(end)+' / '+count(total); $('recentPagination').innerHTML='<div class="page-meta"><span class="page-summary">'+summary+'</span><label>'+esc(t('每页'))+' <select id="recentPageSize"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label></div><div class="page-nav"><button type="button" id="recentPrev" '+(page<=1?'disabled':'')+'>'+uiIcon('chevronL')+esc(t('上一页'))+'</button><span>'+count(page)+' / '+count(pages)+'</span><button type="button" id="recentNext" '+(page>=pages?'disabled':'')+'>'+esc(t('下一页'))+uiIcon('chevronR')+'</button></div>'; initCustomControls($('recentPagination')); $('recentPageSize').value=String(size); refreshCustomControl($('recentPageSize')); $('recentPageSize').addEventListener('change',event=>{recentPageSize=Number(event.target.value);recentPage=1;load(false,false,true)}); $('recentPrev').addEventListener('click',()=>{recentPage=Math.max(1,page-1);load(false,false,true)}); $('recentNext').addEventListener('click',()=>{recentPage=Math.min(pages,page+1);load(false,false,true)}); }
   function rememberedToken() { try { return localStorage.getItem(LOOKUP_REMEMBER_KEY)||''; } catch(_) { return ''; } }
   function persistLookupToken(value, remember) { try { if (remember && value) localStorage.setItem(LOOKUP_REMEMBER_KEY, value); else localStorage.removeItem(LOOKUP_REMEMBER_KEY); } catch(_) {} }
-  function showLoginGate(locked) { delete document.documentElement.dataset.lookupAuthed; delete document.documentElement.dataset.lookupReady; const gate=$('loginGate'); gate.classList.remove('hidden'); gate.classList.toggle('is-locked', !!locked); requestAnimationFrame(()=>$('key').focus()); }
-  function hideLoginGate() { $('loginGate').classList.add('hidden'); $('loginGate').classList.remove('is-locked'); document.documentElement.dataset.lookupReady='1'; }
+  function setGateVisible(visible) {
+    $('loginGate').classList.toggle('hidden', !visible);
+    document.querySelector('.topbar').inert = visible;
+    $('dashboard').inert = visible;
+  }
+  function showLoginGate(locked) {
+    delete document.documentElement.dataset.lookupAuthed;
+    delete document.documentElement.dataset.lookupReady;
+    setGateVisible(true);
+    $('loginGate').classList.toggle('is-locked', !!locked);
+    requestAnimationFrame(() => $('key').focus());
+  }
+  function hideLoginGate() {
+    setGateVisible(false);
+    $('loginGate').classList.remove('is-locked');
+    document.documentElement.dataset.lookupReady='1';
+  }
+  function cancelLookup() {
+    if (!data || $('loginGate').classList.contains('hidden')) return;
+    ++loadSeq;
+    $('submit').disabled = false;
+    $('submit').textContent = t('查询');
+    $('key').value = '';
+    $('error').classList.add('hidden');
+    hideLoginGate();
+    $('switchKey').focus();
+  }
   function formatLookupExpiry(value) {
     if (!value) return '';
     const date = new Date(value);
@@ -297,7 +346,7 @@
     const relative = ms < hour ? t('< 1 小时') : (ms < day ? Math.ceil(ms/hour)+' '+t('小时') : Math.ceil(ms/day)+' '+t('天'));
     return when+' '+t('到期')+' · '+relative;
   }
-  function render(result) { data=result; hideLoginGate(); const landing=$('landingHero'); if(landing) landing.classList.add('hidden'); const key=result.key, overview=result.overview, summary=result.usage_summary||{}, models=result.by_model||[]; $('keyLabel').textContent=key.label||t('我的密钥'); $('fingerprint').textContent=t('指纹')+' '+(key.fingerprint||'—'); const expiry=$('keyExpiry'), expiryText=formatLookupExpiry(key.expires_at); if(expiry){ expiry.hidden=!expiryText; expiry.textContent=expiryText; const date=key.expires_at?new Date(key.expires_at):null; expiry.classList.toggle('is-expired', !!(date&&date.getTime()<=Date.now())); expiry.classList.toggle('is-soon', !!(date&&date.getTime()>Date.now()&&date.getTime()-Date.now()<7*24*60*60*1000)); } $('quotas').innerHTML=[quota('总额度',Number(key.settled_spend_micro_usd||0)+Number(key.held_amount_micro_usd||0),key.quota_micro_usd,'累计',true),quota('日额度',overview.daily_micro_usd,key.daily_quota_micro_usd,'UTC 自然日'),quota('周额度',overview.weekly_micro_usd,key.weekly_quota_micro_usd,'UTC 周一重置'),quota('月额度',overview.monthly_micro_usd,key.monthly_quota_micro_usd,'UTC 自然月'),concurrent(overview.active_reservations,key.max_concurrent_requests)].join(''); renderModelTokenLimits(result); $('stats').innerHTML=[['activity',t('请求数'),count(summary.request_count)],['layers','Token',tokens(Number(summary.total_tokens||0)||(Number(summary.input_tokens||0)+Number(summary.output_tokens||0)+Number(summary.reasoning_tokens||0)))],['coin',t('费用'),money(summary.cost_micro_usd)],['bolt',t('在途请求'),count(overview.active_reservations)]].map(([icon,label,value]) => '<div class="stat"><div class="label"><span class="stat-icon" aria-hidden="true">'+uiIcon(icon)+'</span>'+esc(label)+'</div><div class="value">'+esc(value)+'</div></div>').join(''); const modelSelect=$('model'), current=modelSelect.value; modelSelect.innerHTML='<option value="">'+esc(t('全部模型'))+'</option>'+models.map(x=>'<option value="'+esc(x.model)+'">'+esc(x.model)+'</option>').join(''); if ([...modelSelect.options].some(x=>x.value===current)) modelSelect.value=current; $('recent').innerHTML=renderRecentTable(result.recent_usage); $('dashboard').classList.remove('hidden'); renderCharts(result); }
+  function render(result) { data=result; const key=result.key, overview=result.overview, summary=result.usage_summary||{}, models=result.by_model||[]; $('keyLabel').textContent=key.label||t('我的密钥'); $('fingerprint').textContent=t('指纹')+' '+(key.fingerprint||'—'); const expiry=$('keyExpiry'), expiryText=formatLookupExpiry(key.expires_at); if(expiry){ expiry.hidden=!expiryText; expiry.textContent=expiryText; const date=key.expires_at?new Date(key.expires_at):null; expiry.classList.toggle('is-expired', !!(date&&date.getTime()<=Date.now())); expiry.classList.toggle('is-soon', !!(date&&date.getTime()>Date.now()&&date.getTime()-Date.now()<7*24*60*60*1000)); } $('quotas').innerHTML=[balance(Number(key.settled_spend_micro_usd||0)+Number(key.held_amount_micro_usd||0),key.quota_micro_usd),quota('日额度',overview.daily_micro_usd,key.daily_quota_micro_usd,'UTC 自然日'),quota('周额度',overview.weekly_micro_usd,key.weekly_quota_micro_usd,'UTC 周一重置'),quota('月额度',overview.monthly_micro_usd,key.monthly_quota_micro_usd,'UTC 自然月'),concurrent(overview.active_reservations,key.max_concurrent_requests)].join(''); renderModelTokenLimits(result); $('stats').innerHTML=[['activity',t('请求数'),count(summary.request_count)],['layers','Token',tokens(Number(summary.total_tokens||0)||(Number(summary.input_tokens||0)+Number(summary.output_tokens||0)+Number(summary.reasoning_tokens||0)))],['coin',t('费用'),money(summary.cost_micro_usd)],['bolt',t('在途请求'),count(overview.active_reservations)]].map(([icon,label,value]) => '<div class="stat"><div class="label"><span class="stat-icon" aria-hidden="true">'+uiIcon(icon)+'</span>'+esc(label)+'</div><div class="value">'+esc(value)+'</div></div>').join(''); const modelSelect=$('model'), current=modelSelect.value; modelSelect.innerHTML='<option value="">'+esc(t('全部模型'))+'</option>'+models.map(x=>'<option value="'+esc(x.model)+'">'+esc(x.model)+'</option>').join(''); if ([...modelSelect.options].some(x=>x.value===current)) modelSelect.value=current; $('recent').innerHTML=renderRecentTable(result.recent_usage); $('dashboard').classList.remove('hidden'); renderCharts(result); }
   function customControlText(select) { return select.selectedOptions[0] ? select.selectedOptions[0].textContent.trim() : t('请选择'); }
   function padDatePart(value) { return String(value).padStart(2, '0'); }
   function formatDateTimeLocal(date) {
@@ -606,15 +655,18 @@
   function refreshCustomControls() { document.querySelectorAll('.native-control').forEach(refreshCustomControl); }
   function normalizeKey(value) { return String(value||'').replace(/[\s\u200B-\u200D\uFEFF]/g,''); }
   function validateKey(value) { if(!value) return '请输入密钥'; if(!/^[\x20-\x7E]+$/.test(value)) return '密钥包含非英文字符或不可见字符，请重新复制 tk- 密钥'; if(!/^tk-[A-Za-z0-9-]+$/.test(value)) return '密钥格式不正确，需以 tk- 开头'; return ''; }
+  function fetchLookup(query, token) {
+    return fetch(endpoint + (query ? '?' + query : ''), {headers:{Authorization:'Bearer '+token}, cache:'no-store'});
+  }
   async function load(isNew=false, resetPage=false, recentOnly=false) {
     const error=$('error'), loadError=$('loadError'), button=isNew?$('submit'):$('refresh');
     const seq = ++loadSeq;
     error.classList.add('hidden');
     if (loadError) loadError.classList.add('hidden');
+    const candidate = isNew ? normalizeKey($('key').value) : token;
     if(isNew){
-      token=normalizeKey($('key').value);
-      $('key').value=token;
-      const validation=validateKey(token);
+      $('key').value=candidate;
+      const validation=validateKey(candidate);
       if(validation) {
         error.textContent=t(validation);
         error.classList.remove('hidden');
@@ -623,22 +675,23 @@
         return;
       }
     }
-    if(resetPage||isNew) recentPage=1;
-    if(!token) {
+    const page = resetPage || isNew ? 1 : recentPage;
+    if(!candidate) {
       if(!data) showLoginGate(true);
       return;
     }
     button.disabled=true;
     button.textContent=t('加载中…');
     try {
-      const q=[rangeQuery(),$('model').value?'model='+encodeURIComponent($('model').value):'', 'grain=hour', 'page='+recentPage, 'page_size='+recentPageSize, recentOnly?'recent_only=1':''].filter(Boolean).join('&');
-      const response=await fetch(endpoint+(q?'?'+q:''),{headers:{Authorization:'Bearer '+token},cache:'no-store'}), result=await response.json();
+      const q=[rangeQuery(),$('model').value?'model='+encodeURIComponent($('model').value):'', 'grain=hour', 'page='+page, 'page_size='+recentPageSize, recentOnly?'recent_only=1':''].filter(Boolean).join('&');
+      const response=await fetchLookup(q, candidate), result=await response.json();
       if(seq !== loadSeq) return;
       if(!response.ok) throw new Error(result.error||t('查询失败，请检查密钥'));
       if(isNew) {
-        // Persist only — do not flip data-lookup-authed mid-session or the boot
-        // skeleton flashes between a successful login and hideLoginGate().
+        token = candidate;
         persistLookupToken(token, $('rememberKey').checked);
+        $('key').value = '';
+        hideLoginGate();
       }
       if(recentOnly) {
         $('recent').innerHTML=renderRecentTable(result.recent_usage);
@@ -708,8 +761,32 @@
     applyLocale(locale);
     syncTrendGrainSwitch();
   }
-  $('switchKey').addEventListener('click',()=>{ showLoginGate(false); $('key').select(); });
-  $('loginGate').addEventListener('click',event=>{ if(event.target!==$('loginGate')||$('loginGate').classList.contains('is-locked')||!data) return; hideLoginGate(); $('dashboard').classList.remove('hidden'); });
+  $('switchKey').addEventListener('click', () => {
+    clearTimeout(customRangeLoadTimer);
+    ++loadSeq;
+    $('refresh').disabled = false;
+    $('refresh').textContent = t('刷新');
+    $('rememberKey').checked = !!rememberedToken();
+    showLoginGate(false);
+  });
+  $('cancelLookup').addEventListener('click', cancelLookup);
+  $('loginGate').addEventListener('click', event => {
+    if (event.target === $('loginGate')) cancelLookup();
+  });
+  const settings = $('displaySettings');
+  document.addEventListener('click', event => {
+    if (!settings.contains(event.target)) settings.open = false;
+  }, true);
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    if (settings.open) {
+      settings.open = false;
+      settings.querySelector('summary').focus();
+    } else if (!$('langPanel').hidden || !$('themePanel').hidden) {
+      ($('langPanel').hidden ? $('themeBtn') : $('langBtn')).focus();
+      closePrefMenus();
+    } else cancelLookup();
+  });
   $('lookupForm').addEventListener('submit',e=>{e.preventDefault();load(true)}); $('refresh').addEventListener('click',()=>load(false,true)); $('range').addEventListener('change',()=>{syncCustomRange(); closeCustomControls(); tokenTrendGrain=costTrendGrain=defaultTrendGrain($('range').value); syncTrendGrainSwitch(); if($('range').value!=='custom')load(false,true)}); document.querySelectorAll('.trend-grain-switch [data-trend-grain]').forEach(button=>button.addEventListener('click',()=>setTrendGrain(button.closest('.trend-grain-switch').dataset.trendChart, button.dataset.trendGrain))); $('model').addEventListener('change',()=>load(false,true)); $('from').addEventListener('change',queueCustomRangeLoad); $('to').addEventListener('change',queueCustomRangeLoad); document.querySelectorAll('#tokenUnitSwitch [data-token-unit]').forEach(button=>button.addEventListener('click',()=>{tokenUnit=button.dataset.tokenUnit;localStorage.setItem(TOKEN_UNIT_KEY,tokenUnit);syncDisplayControls();refreshDisplayUnits()})); document.querySelectorAll('#currencySwitch [data-currency]').forEach(button=>button.addEventListener('click',()=>{currency=button.dataset.currency;localStorage.setItem(CURRENCY_KEY,currency);syncDisplayControls();refreshDisplayUnits()}));  document.querySelectorAll('#modelMetric [data-metric]').forEach(button=>button.addEventListener('click',()=>{modelMetric=button.dataset.metric; if(data)renderCharts(data)})); document.querySelectorAll('#modelRankMetric [data-rank-metric]').forEach(button=>button.addEventListener('click',()=>{modelRankMetric=button.dataset.rankMetric==='unit'||button.dataset.rankMetric==='cache'||button.dataset.rankMetric==='tps'?button.dataset.rankMetric:'value'; if(data)renderModelRank(data.by_model||[])}));
   $('langBtn').addEventListener('click', event=>{ event.stopPropagation(); const open=$('langPanel').hidden; closePrefMenus(); $('langPanel').hidden=!open; syncPrefMenus(); });
   $('themeBtn').addEventListener('click', event=>{ event.stopPropagation(); const open=$('themePanel').hidden; closePrefMenus(); $('themePanel').hidden=!open; syncPrefMenus(); });

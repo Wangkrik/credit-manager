@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 )
 
 type fakeQuotaSource struct {
+	mu         sync.Mutex
 	files      []AuthQuotaFile
 	auth       string
 	auths      map[string]string
@@ -33,6 +35,8 @@ func (f *fakeQuotaSource) ListAuthQuotaFiles(context.Context) ([]AuthQuotaFile, 
 	return f.files, nil
 }
 func (f *fakeQuotaSource) GetAuthQuotaJSON(_ context.Context, authIndex string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.gets++
 	f.got = append(f.got, authIndex)
 	if f.fail {
@@ -46,6 +50,8 @@ func (f *fakeQuotaSource) GetAuthQuotaJSON(_ context.Context, authIndex string) 
 	return []byte(f.auth), nil
 }
 func (f *fakeQuotaSource) DoAuthQuotaHTTP(_ context.Context, _ string, r AuthQuotaHTTPRequest) (AuthQuotaHTTPResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.requests = append(f.requests, r)
 	if f.failHTTP {
 		return AuthQuotaHTTPResponse{}, errors.New("upstream failed")
@@ -1111,14 +1117,18 @@ func TestAuthQuotaContracts(t *testing.T) {
 		if err != nil || item.ResetCredits == nil || *item.ResetCredits != 3 {
 			t.Fatalf("item=%#v err=%v", item, err)
 		}
-		if len(src.requests) != 3 || src.requests[1].URL != "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits" ||
-			src.requests[2].URL != "https://chatgpt.com/backend-api/wham/usage/plan_limit_history?days=7" {
-			t.Fatalf("requests=%#v", src.requests)
+		if len(src.requests) != 3 || src.requests[0].URL != "https://chatgpt.com/backend-api/wham/usage" {
+			t.Fatalf("expected usage followed by two optional requests: %#v", src.requests)
+		}
+		pending := map[string]bool{
+			"https://chatgpt.com/backend-api/wham/rate-limit-reset-credits":        true,
+			"https://chatgpt.com/backend-api/wham/usage/plan_limit_history?days=7": true,
 		}
 		for _, r := range src.requests[1:] {
-			if r.Method != "GET" || r.Header.Get("OpenAI-Beta") != "codex-1" || r.Header.Get("Originator") != "Codex Desktop" {
+			if !pending[r.URL] || r.Method != "GET" || r.Header.Get("OpenAI-Beta") != "codex-1" || r.Header.Get("Originator") != "Codex Desktop" {
 				t.Fatalf("reset/history request must be a read-only GET with codex headers: %#v", r)
 			}
+			delete(pending, r.URL)
 		}
 	})
 	t.Run("claude scopes and durations", func(t *testing.T) {
@@ -1126,7 +1136,7 @@ func TestAuthQuotaContracts(t *testing.T) {
 		for _, id := range []string{"five_hour", "seven_day", "seven_day_oauth_apps", "seven_day_opus", "seven_day_sonnet", "seven_day_cowork", "iguana_necktie"} {
 			data[id] = map[string]any{"utilization": 0.5, "resets_at": "2030-01-01T00:00:00Z"}
 		}
-		windows, err := claude(context.Background(), &fakeQuotaSource{responses: map[string]string{"anthropic.com": mustJSON(t, data)}}, "", quotaCredentials{token: "token"})
+		windows, err := claude(context.Background(), &fakeQuotaSource{responses: map[string]string{"anthropic.com": mustJSON(t, data)}}, "", quotaCredentials{token: "token"}, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1150,7 +1160,7 @@ func TestAuthQuotaContracts(t *testing.T) {
 		}
 	})
 	t.Run("claude omelette weekly alias", func(t *testing.T) {
-		windows, err := claude(context.Background(), &fakeQuotaSource{responses: map[string]string{"anthropic.com": `{"seven_day_omelette":{"utilization":0.4,"resets_at":"2030-01-01T00:00:00Z"}}`}}, "", quotaCredentials{token: "token"})
+		windows, err := claude(context.Background(), &fakeQuotaSource{responses: map[string]string{"anthropic.com": `{"seven_day_omelette":{"utilization":0.4,"resets_at":"2030-01-01T00:00:00Z"}}`}}, "", quotaCredentials{token: "token"}, false)
 		if err != nil || len(windows.Windows) != 1 || windows.Windows[0].ID != "seven_day_omelette" || windows.Windows[0].DurationSeconds == nil || *windows.Windows[0].DurationSeconds != 604800 {
 			t.Fatalf("windows=%#v err=%v", windows, err)
 		}

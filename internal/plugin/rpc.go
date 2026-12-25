@@ -11,16 +11,7 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
 )
 
-type envelope struct {
-	OK     bool            `json:"ok"`
-	Result json.RawMessage `json:"result,omitempty"`
-	Error  *envelopeError  `json:"error,omitempty"`
-}
-
-type envelopeError struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
-}
+type envelope = pluginabi.Envelope
 
 type lifecycleRequest struct {
 	ConfigYAML    []byte `json:"config_yaml"`
@@ -84,8 +75,9 @@ type rpcStreamEmitRequest struct {
 }
 
 type rpcStreamCloseRequest struct {
-	StreamID string `json:"stream_id"`
-	Error    string `json:"error,omitempty"`
+	StreamID    string           `json:"stream_id"`
+	Error       string           `json:"error,omitempty"`
+	ErrorDetail *pluginabi.Error `json:"error_detail,omitempty"`
 }
 
 func HandleMethod(method string, request []byte) ([]byte, error) {
@@ -154,15 +146,14 @@ func handleManagement(raw []byte) ([]byte, error) {
 }
 
 func okEnvelope(v any) ([]byte, error) {
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(envelope{OK: true, Result: raw})
+	return json.Marshal(struct {
+		OK     bool `json:"ok"`
+		Result any  `json:"result"`
+	}{OK: true, Result: v})
 }
 
 func errorEnvelope(code, message string) []byte {
-	raw, _ := json.Marshal(envelope{OK: false, Error: &envelopeError{Code: code, Message: message}})
+	raw, _ := pluginabi.NewErrorEnvelope(code, message)
 	return raw
 }
 

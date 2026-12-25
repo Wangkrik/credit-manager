@@ -70,7 +70,7 @@ func (s *Service) SetAuthConcurrencyLimit(ctx context.Context, provider, authID 
 		if !matchAuthQuotaFile(file, provider, authID, "") {
 			continue
 		}
-		item, ok := s.loadAuthQuotaItem(ctx, source, "", file, false)
+		item, ok := s.loadAuthQuotaItem(ctx, source, "", file, quotaCached)
 		if !ok {
 			continue
 		}

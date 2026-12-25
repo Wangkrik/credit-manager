@@ -38,7 +38,7 @@ type hostModelExecutionRequest struct {
 func execute(raw []byte) ([]byte, error) {
 	svc := service.Current()
 	if svc == nil {
-		return errorEnvelope("service_unavailable", "credit manager is not configured"), nil
+		return pluginabi.NewErrorEnvelope("service_unavailable", "credit manager is not configured", http.StatusServiceUnavailable)
 	}
 	var req rpcExecutorRequest
 	if err := json.Unmarshal(raw, &req); err != nil {
@@ -48,7 +48,7 @@ func execute(raw []byte) ([]byte, error) {
 	key, _, err := svc.ResolveIdentity(ctx, req.Headers, req.Query, req.Metadata)
 	if err != nil {
 		// No attributable plugin key — cannot write usage_ledger.
-		return errorEnvelope("unauthorized", err.Error()), nil
+		return executorErrorEnvelope(requestScopedError(err, http.StatusUnauthorized))
 	}
 	body := requestBody(req.ExecutorRequest)
 	plan, err := svc.BuildReservePlan(ctx, req.Model, body)
@@ -58,7 +58,7 @@ func execute(raw []byte) ([]byte, error) {
 			code = "model_disabled"
 		}
 		recordRejectedAttempt(ctx, svc, key, firstNonEmpty(req.Model, "unknown"), "failed", service.SourceAttemptRejected, code+":"+err.Error())
-		return errorEnvelope(code, err.Error()), nil
+		return executorErrorEnvelope(admissionError(err))
 	}
 	reservation, err := svc.Reserve(ctx, key, plan, "")
 	if err != nil {
@@ -67,7 +67,7 @@ func execute(raw []byte) ([]byte, error) {
 			code = "model_not_allowed"
 		}
 		recordRejectedAttempt(ctx, svc, key, plan.Model, "failed", service.SourceAttemptRejected, code+":"+err.Error())
-		return errorEnvelope(code, err.Error()), nil
+		return executorErrorEnvelope(admissionError(err))
 	}
 	// Any return or panic after the hold exists must drop it. Settlement marks
 	// the row finalized, so this is a no-op on the success path.
@@ -76,7 +76,7 @@ func execute(raw []byte) ([]byte, error) {
 	svc.TrackAuthCapture(reservation.ID, plan.Model, req.Model)
 	if err := admitExecutorAuth(ctx, svc, reservation.ID, req.ExecutorRequest); err != nil {
 		settleAttemptOrRelease(ctx, svc, reservation, plan.Model, "failed", service.SourceAttemptFailed, "auth_concurrency:"+err.Error())
-		return errorEnvelope("limit_rejected", err.Error()), nil
+		return executorErrorEnvelope(admissionError(err))
 	}
 	stopHeartbeat := startReservationHeartbeat(svc, reservation.ID)
 	defer stopHeartbeat()
@@ -87,20 +87,18 @@ func execute(raw []byte) ([]byte, error) {
 	metrics := usageMetricsFromRequest(body, startedAt, completedAt, resultFromStatus(status))
 	if errHost != nil {
 		settleAttemptOrRelease(ctx, svc, reservation, plan.Model, "failed", service.SourceAttemptFailed, formatAttemptError("upstream_error", errHost))
-		if isAuthConcurrencyError(errHost) {
-			return errorEnvelope("limit_rejected", errHost.Error()), nil
-		}
-		return errorEnvelope("upstream_error", errHost.Error()), nil
+		return executorErrorEnvelope(upstreamError(errHost))
 	}
 	captureUpstreamResponseModel(svc, reservation.ID, hostBody, false)
 	if status >= 400 {
 		// Upstream executed; settle conservatively unless body has usage.
-		metrics.FailureReason = formatAttemptSummary("upstream_http_error", extractErrorSummary(hostBody, status))
+		detail := extractErrorSummary(hostBody, status)
+		metrics.FailureReason = formatAttemptSummary("upstream_http_error", detail)
 		parsed := usageparse.FromResponseBody(hostBody, req.SourceFormat)
 		if settleErr := svc.SettleFromUsage(ctx, reservation, plan, parsed, req.SourceFormat, metrics); settleErr != nil {
 			_ = svc.Release(ctx, reservation.ID, "settle_failed")
 		}
-		return okEnvelope(pluginapi.ExecutorResponse{Payload: hostBody, Headers: headers})
+		return executorErrorEnvelope(upstreamHTTPError(status, headers, detail))
 	}
 	parsed := usageparse.FromResponseBody(hostBody, firstNonEmpty(req.Format, req.SourceFormat))
 	if settleErr := svc.SettleFromUsage(ctx, reservation, plan, parsed, firstNonEmpty(req.Format, req.SourceFormat), metrics); settleErr != nil {
@@ -114,7 +112,7 @@ func execute(raw []byte) ([]byte, error) {
 func executeStream(raw []byte) ([]byte, error) {
 	svc := service.Current()
 	if svc == nil {
-		return errorEnvelope("service_unavailable", "credit manager is not configured"), nil
+		return pluginabi.NewErrorEnvelope("service_unavailable", "credit manager is not configured", http.StatusServiceUnavailable)
 	}
 	var req rpcExecutorRequest
 	if err := json.Unmarshal(raw, &req); err != nil {
@@ -128,14 +126,10 @@ func executeStream(raw []byte) ([]byte, error) {
 	go func() {
 		defer func() {
 			if recovered := recover(); recovered != nil {
-				closePluginStream(streamID, fmt.Sprintf("panic: %v", recovered))
+				closePluginStream(streamID, fmt.Errorf("panic: %v", recovered))
 			}
 		}()
-		if err := runStream(context.Background(), svc, req, streamID, lifecycleID); err != nil {
-			closePluginStream(streamID, err.Error())
-			return
-		}
-		closePluginStream(streamID, "")
+		closePluginStream(streamID, runStream(context.Background(), svc, req, streamID, lifecycleID))
 	}()
 	return okEnvelope(map[string]any{
 		"headers": http.Header{"Content-Type": []string{"text/event-stream"}},
@@ -146,18 +140,18 @@ func runStream(ctx context.Context, svc *service.Service, req rpcExecutorRequest
 	defer clearStreamLifecycle(lifecycleID)
 	key, _, err := svc.ResolveIdentity(ctx, req.Headers, req.Query, req.Metadata)
 	if err != nil {
-		return err
+		return requestScopedError(err, http.StatusUnauthorized)
 	}
 	body := requestBody(req.ExecutorRequest)
 	plan, err := svc.BuildReservePlan(ctx, req.Model, body)
 	if err != nil {
 		recordRejectedAttempt(ctx, svc, key, firstNonEmpty(req.Model, "unknown"), "failed", service.SourceAttemptRejected, "reserve_rejected:"+err.Error())
-		return err
+		return admissionError(err)
 	}
 	reservation, err := svc.Reserve(ctx, key, plan, "")
 	if err != nil {
 		recordRejectedAttempt(ctx, svc, key, plan.Model, "failed", service.SourceAttemptRejected, "limit_rejected:"+err.Error())
-		return err
+		return admissionError(err)
 	}
 	defer svc.ReleaseIfHeld(ctx, reservation.ID, "unsettled_exit")
 	defer func() { _ = svc.FinishExecution(ctx, reservation.ID) }()
@@ -168,7 +162,7 @@ func runStream(ctx context.Context, svc *service.Service, req rpcExecutorRequest
 	svc.TrackAuthCapture(reservation.ID, plan.Model, req.Model)
 	if err := admitExecutorAuth(ctx, svc, reservation.ID, req.ExecutorRequest); err != nil {
 		settleAttemptOrRelease(ctx, svc, reservation, plan.Model, "failed", service.SourceAttemptFailed, "auth_concurrency:"+err.Error())
-		return err
+		return admissionError(err)
 	}
 	if !beginStreamUpstream(lifecycleID) {
 		settleAttemptOrRelease(ctx, svc, reservation, plan.Model, "cancelled", service.SourceAttemptCancelled, "client_disconnected_before_upstream")
@@ -194,7 +188,7 @@ func runStream(ctx context.Context, svc *service.Service, req rpcExecutorRequest
 	})
 	if err != nil {
 		settleAttemptOrRelease(ctx, svc, reservation, plan.Model, "failed", service.SourceAttemptFailed, formatAttemptError("upstream_stream_error", err))
-		return err
+		return upstreamError(err)
 	}
 	var stream pluginapi.HostModelStreamResponse
 	if err := json.Unmarshal(raw, &stream); err != nil {
@@ -210,7 +204,7 @@ func runStream(ctx context.Context, svc *service.Service, req rpcExecutorRequest
 		if settleErr := svc.SettleFromUsage(ctx, reservation, plan, parsed, req.SourceFormat, metrics); settleErr != nil {
 			_ = svc.Release(ctx, reservation.ID, "settle_failed")
 		}
-		return fmt.Errorf("host model status %d", stream.StatusCode)
+		return upstreamHTTPError(stream.StatusCode, stream.Headers, httpStatusDetail(stream.StatusCode))
 	}
 	if strings.TrimSpace(stream.StreamID) == "" {
 		settleAttemptOrRelease(ctx, svc, reservation, plan.Model, "failed", service.SourceAttemptFailed, "empty_stream_id")
@@ -349,17 +343,6 @@ func admitExecutorAuth(ctx context.Context, svc *service.Service, reservationID 
 	return svc.AdmitAuth(ctx, reservationID, auth)
 }
 
-func isAuthConcurrencyError(err error) bool {
-	if err == nil {
-		return false
-	}
-	if errors.Is(err, store.ErrConcurrentLimit) {
-		return true
-	}
-	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "maximum concurrent") || strings.Contains(msg, "limit_rejected")
-}
-
 func startReservationHeartbeat(svc *service.Service, reservationID string, limits ...time.Duration) func() {
 	done := make(chan struct{})
 	var stopOnce sync.Once
@@ -446,8 +429,14 @@ func emitPluginStreamChunk(streamID string, payload []byte) error {
 	return err
 }
 
-func closePluginStream(streamID, errMsg string) {
-	_, _ = callHost(pluginabi.MethodHostStreamClose, rpcStreamCloseRequest{StreamID: streamID, Error: strings.TrimSpace(errMsg)})
+func closePluginStream(streamID string, err error) {
+	req := rpcStreamCloseRequest{StreamID: streamID}
+	if err != nil {
+		req.Error = err.Error()
+		// Keep the message for hosts that only recognize the legacy field.
+		errors.As(err, &req.ErrorDetail)
+	}
+	_, _ = callHost(pluginabi.MethodHostStreamClose, req)
 }
 
 func closeHostModelStream(streamID string) error {
