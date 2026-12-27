@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"sort"
 	"strings"
 	"time"
 
@@ -27,8 +28,9 @@ type AuthWarmupRequest struct {
 }
 
 type AuthWarmupResult struct {
-	Usage money.TokenUsage
-	Model string
+	Usage    money.TokenUsage
+	Model    string
+	Attempts []store.AuthWarmupAttempt
 }
 
 type AuthWarmupExecutor interface {
@@ -258,7 +260,7 @@ func (s *Service) warmupAuthQuotaFile(ctx context.Context, source AuthQuotaSourc
 		return item, errors.New("auth quota warmup requires a fresh quota snapshot")
 	}
 	identity := store.AuthIdentity{AuthID: item.AuthID, AuthIndex: item.AuthIndex, Provider: item.Provider, Name: item.DisplayName}
-	models := shuffleAuthWarmupModels(schedule.Models)
+	models := authWarmupModels(item.Provider, schedule.Models)
 	if len(models) == 0 {
 		return item, errors.New("auth quota warmup has no selected model")
 	}
@@ -272,7 +274,7 @@ func (s *Service) warmupAuthQuotaFile(ctx context.Context, source AuthQuotaSourc
 		StartedAt:   time.Now().UTC(),
 	}
 	if err := s.AcquireAuthWarmup(ctx, run.ID, identity); err != nil {
-		return s.attachAuthWarmupRun(warmupStoreContext(ctx), item), nil
+		return item, err
 	}
 	defer s.ReleaseAuthWarmup(run.ID)
 	storeCtx := warmupStoreContext(ctx)
@@ -282,7 +284,7 @@ func (s *Service) warmupAuthQuotaFile(ctx context.Context, source AuthQuotaSourc
 	}
 	if !claimed {
 		s.disableOnceAuthWarmupSchedule(storeCtx, schedule)
-		return s.attachAuthWarmupRun(storeCtx, item), nil
+		return s.attachAuthQuotaActions(storeCtx, item), nil
 	}
 	defer s.disableOnceAuthWarmupSchedule(storeCtx, schedule)
 
@@ -298,16 +300,21 @@ func (s *Service) warmupAuthQuotaFile(ctx context.Context, source AuthQuotaSourc
 		if errors.Is(execErr, ErrAuthWarmupModelUnavailable) {
 			status = "skipped"
 		}
-		_ = s.store.FinishAuthWarmupRun(storeCtx, run.ID, status, "", 0, 0, false, authWarmupProviderErrorCode(item.Provider, execErr))
-		return s.attachAuthWarmupRun(storeCtx, item), nil
+		code := authWarmupProviderErrorCode(item.Provider, execErr)
+		if err := s.store.FinishAuthWarmupRun(storeCtx, run.ID, status, result.Model, 0, 0, false, code, result.Attempts...); err != nil {
+			return item, err
+		}
+		return s.attachAuthQuotaActions(storeCtx, item), nil
 	}
 	after, refreshErr := s.refreshAuthQuotaFile(ctx, source, callback, file, quotaWindows)
 	observed := refreshErr == nil && after.Status == "fresh" && authQuotaWindowsChanged(item.Windows, after.Windows)
-	_ = s.store.FinishAuthWarmupRun(storeCtx, run.ID, "succeeded", result.Model, result.Usage.Input, result.Usage.Output, observed, "")
+	if err := s.store.FinishAuthWarmupRun(storeCtx, run.ID, "succeeded", result.Model, result.Usage.Input, result.Usage.Output, observed, "", result.Attempts...); err != nil {
+		return item, err
+	}
 	if refreshErr != nil {
 		after = item
 	}
-	return s.attachAuthWarmupRun(storeCtx, after), nil
+	return s.attachAuthQuotaActions(storeCtx, after), nil
 }
 
 func warmupStoreContext(ctx context.Context) context.Context {
@@ -362,7 +369,7 @@ func uniqueAuthWarmupModels(models []string) []string {
 	return result
 }
 
-func shuffleAuthWarmupModels(models []string) []string {
+func authWarmupModels(provider string, models []string) []string {
 	models = uniqueAuthWarmupModels(models)
 	for index := len(models) - 1; index > 0; index-- {
 		pick, err := rand.Int(rand.Reader, big.NewInt(int64(index+1)))
@@ -370,6 +377,11 @@ func shuffleAuthWarmupModels(models []string) []string {
 			pick = big.NewInt(time.Now().UnixNano() % int64(index+1))
 		}
 		models[index], models[pick.Int64()] = models[pick.Int64()], models[index]
+	}
+	// Prefer a selected Haiku model without adding models to the operator's list.
+	if quotaProvider(provider) == "claude" {
+		haiku := func(model string) bool { return strings.Contains(strings.ToLower(model), "haiku") }
+		sort.SliceStable(models, func(i, j int) bool { return haiku(models[i]) && !haiku(models[j]) })
 	}
 	return models
 }
@@ -497,24 +509,53 @@ func newAuthWarmupID() string {
 	return "warmup-" + hex.EncodeToString(buf)
 }
 
+// WarmupFailure only exposes known categories and an optional HTTP status.
+// Callback messages may include credentials or opaque upstream response bodies.
+func WarmupFailure(provider, model string, err error) store.AuthWarmupAttempt {
+	return store.AuthWarmupAttempt{Model: model, ErrorCode: authWarmupProviderErrorCode(provider, err), HTTPStatus: warmupHTTPStatus(err)}
+}
+
+func warmupHTTPStatus(err error) int {
+	var detail interface{ StatusCode() int }
+	if errors.As(err, &detail) {
+		if status := detail.StatusCode(); status >= 400 && status <= 599 {
+			return status
+		}
+	}
+	return 0
+}
+
 func authWarmupErrorCode(err error) string {
 	message := ""
 	if err != nil {
 		message = strings.ToLower(err.Error())
 	}
+	status := warmupHTTPStatus(err)
 	switch {
-	case errors.Is(err, context.DeadlineExceeded):
-		return "timeout"
-	case errors.Is(err, context.Canceled):
+	case errors.Is(err, context.Canceled), strings.Contains(message, "context canceled"):
 		return "canceled"
+	case errors.Is(err, context.DeadlineExceeded), status == 408, status == 504, strings.Contains(message, "deadline exceeded"), strings.Contains(message, "timeout"):
+		return "timeout"
 	case strings.Contains(message, "missing api key"):
 		return "missing_api_key"
-	case strings.Contains(message, "unauthorized"), strings.Contains(message, "401"):
+	case status == 401, strings.Contains(message, "unauthorized"), strings.Contains(message, "http 401"), strings.Contains(message, "status 401"):
 		return "unauthorized"
-	case strings.Contains(message, "rate limit"), strings.Contains(message, "429"):
+	case status == 429, strings.Contains(message, "rate limit"), strings.Contains(message, "http 429"), strings.Contains(message, "status 429"):
 		return "rate_limited"
-	case strings.Contains(message, "target unavailable"):
+	case errors.Is(err, ErrAuthWarmupModelUnavailable), strings.Contains(message, "target unavailable"), strings.Contains(message, "model_not_found"), strings.Contains(message, "unsupported model"), strings.Contains(message, "model not found"):
 		return "target_unavailable"
+	case strings.Contains(message, "auth_unavailable"), strings.Contains(message, "auth_not_found"), strings.Contains(message, "no available auth"):
+		return "auth_unavailable"
+	case status == 403:
+		return "forbidden"
+	case status == 404:
+		return "not_found"
+	case status == 400, status == 422:
+		return "invalid_request"
+	case status >= 500:
+		return "server_error"
+	case strings.Contains(message, "connection refused"), strings.Contains(message, "connection reset"), strings.Contains(message, "no such host"):
+		return "network_error"
 	default:
 		return "execution_failed"
 	}

@@ -35,6 +35,10 @@ func TestAllowedAuthQuotaRequest(t *testing.T) {
 	}{
 		{http.MethodGet, "https://chatgpt.com/backend-api/wham/usage", true},
 		{http.MethodGet, "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits", true},
+		{http.MethodPost, "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits/consume", true},
+		{http.MethodPost, "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits/consume?other=1", false},
+		{http.MethodPost, "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits/consume/more", false},
+		{http.MethodGet, "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits/consume", false},
 		{http.MethodGet, "https://cli-chat-proxy.grok.com/v1/billing?format=credits", true},
 		{http.MethodPost, "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary", true},
 		{http.MethodGet, "https://chatgpt.com/backend-api/wham/usage", true},

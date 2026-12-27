@@ -18,6 +18,7 @@ func configure(req lifecycleRequest) error {
 	service.Current().SetAuthWarmupExecutor(hostAuthWarmupExecutor{})
 	service.Current().StartAuthWarmup()
 	service.Current().StartAuthQuotaSync()
+	service.Current().StartAutoReset()
 	_ = service.Current().RefreshModelDirectory(context.Background())
 	return nil
 }

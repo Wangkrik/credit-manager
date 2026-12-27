@@ -3,6 +3,7 @@ package management
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -77,6 +78,8 @@ func warmupAuthQuota(ctx context.Context, svc *service.Service, body []byte) (pl
 	if err != nil {
 		message := strings.ToLower(err.Error())
 		switch {
+		case errors.Is(err, store.ErrConcurrentLimit):
+			return jsonErrNoStore(http.StatusConflict, "warmup account busy"), nil
 		case strings.Contains(message, "not found"):
 			return jsonErrNoStore(http.StatusNotFound, "auth quota not found"), nil
 		case strings.Contains(message, "disabled"), strings.Contains(message, "not configured"), strings.Contains(message, "unavailable"):
@@ -214,4 +217,20 @@ func updateAuthRoutingSettings(ctx context.Context, svc *service.Service, body [
 		return jsonErrNoStore(http.StatusBadRequest, err.Error()), nil
 	}
 	return jsonOKNoStore(updated), nil
+}
+
+func updateAutoReset(ctx context.Context, svc *service.Service, body []byte) (pluginapi.ManagementResponse, error) {
+	var req struct {
+		Provider  string `json:"provider"`
+		AuthID    string `json:"auth_id"`
+		AuthIndex string `json:"auth_index"`
+		Enabled   *bool  `json:"enabled"`
+	}
+	if json.Unmarshal(body, &req) != nil || req.Provider != "codex" || req.Enabled == nil || strings.TrimSpace(req.AuthID) == "" || strings.TrimSpace(req.AuthIndex) == "" {
+		return jsonErrNoStore(http.StatusBadRequest, "invalid Codex auto-reset setting"), nil
+	}
+	if err := svc.SetCodexAutoReset(ctx, req.AuthID, req.AuthIndex, *req.Enabled); err != nil {
+		return jsonErrNoStore(http.StatusConflict, "cannot update auto-reset for this Codex account"), nil
+	}
+	return jsonOKNoStore(map[string]bool{"enabled": *req.Enabled}), nil
 }

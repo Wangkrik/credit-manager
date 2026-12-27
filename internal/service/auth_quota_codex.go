@@ -3,17 +3,34 @@ package service
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 )
 
-func codex(ctx context.Context, s AuthQuotaSource, cb string, c quotaCredentials, windowsOnly bool) (quotaSnapshot, error) {
+const codexCreditsURL = "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits"
+const CodexConsumeURL = codexCreditsURL + "/consume"
+const codexUsageURL = "https://chatgpt.com/backend-api/wham/usage"
+
+func codexHeaders(c quotaCredentials) http.Header {
 	h := headers(c.token)
 	h.Set("User-Agent", "credit-manager")
 	if c.accountID != "" {
 		h.Set("Chatgpt-Account-Id", c.accountID)
 	}
-	d, e := request(ctx, s, cb, "GET", "https://chatgpt.com/backend-api/wham/usage", h, nil)
+	return h
+}
+
+func creditHeaders(c quotaCredentials) http.Header {
+	h := codexHeaders(c)
+	h.Set("OpenAI-Beta", "codex-1")
+	h.Set("Originator", "Codex Desktop")
+	h.Set("Content-Type", "application/json")
+	return h
+}
+
+func codex(ctx context.Context, s AuthQuotaSource, cb string, c quotaCredentials, windowsOnly bool) (quotaSnapshot, error) {
+	d, e := request(ctx, s, cb, "GET", codexUsageURL, codexHeaders(c), nil)
 	if e != nil {
 		return quotaSnapshot{}, e
 	}
@@ -22,14 +39,15 @@ func codex(ctx context.Context, s AuthQuotaSource, cb string, c quotaCredentials
 		return quotaSnapshot{}, fmt.Errorf("codex quota response has no recognized windows")
 	}
 	snap := quotaSnapshot{Plan: findText(d, "plan_type", "planType", "plan"), Windows: w}
+	if reset, ok := objectAny(codexPayload(d), "rate_limit_reset_credits", "rateLimitResetCredits"); ok {
+		snap.ResetCredits = number(reset, "available_count", "availableCount")
+	}
 	if windowsOnly {
 		return snap, nil
 	}
 	// Same headers the Codex desktop client sends; read-only GETs only. Never
 	// call rate-limit-reset-credits/consume from here.
-	ch := h.Clone()
-	ch.Set("OpenAI-Beta", "codex-1")
-	ch.Set("Originator", "Codex Desktop")
+	ch := creditHeaders(c)
 	type historyResult struct {
 		periods []codexPlanPeriod
 		status  string
@@ -46,10 +64,20 @@ func codex(ctx context.Context, s AuthQuotaSource, cb string, c quotaCredentials
 		periods := parseCodexPlanHistory(history)
 		historyDone <- historyResult{periods: periods, status: fmt.Sprintf("ok: %d periods", len(periods))}
 	}()
-	if credits, e := request(ctx, s, cb, "GET", "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits", ch, nil); e == nil {
-		snap.ResetCredits = number(credits, "available_count", "availableCount")
-		snap.ResetCreditList = parseCodexResetCredits(credits)
-		snap.resetCreditsFetched = true
+	if credits, e := request(ctx, s, cb, "GET", codexCreditsURL, ch, nil); e == nil {
+		if count := number(credits, "available_count", "availableCount"); count != nil {
+			snap.ResetCredits = count
+		}
+		if anySlice(credits, "credits") != nil {
+			snap.ResetCreditList = parseCodexResetCredits(credits)
+			snap.resetCreditsFetched = true
+			now := time.Now().UTC()
+			snap.ResetCheckedAt = &now
+			if snap.ResetCredits == nil {
+				n := float64(len(availableResetCredits(snap.ResetCreditList, now)))
+				snap.ResetCredits = &n
+			}
+		}
 	}
 	history := <-historyDone
 	snap.planHistory, snap.PlanHistoryStatus = history.periods, history.status
@@ -166,9 +194,9 @@ func parseCodexResetCredits(d map[string]any) []codexResetCredit {
 			continue
 		}
 		c := codexResetCredit{
-			ID:        findText(m, "id"),
-			ResetType: findText(m, "reset_type", "resetType"),
-			Status:    findText(m, "status"),
+			ID:        resetField(m, "id"),
+			ResetType: resetField(m, "reset_type", "resetType"),
+			Status:    resetField(m, "status"),
 			GrantedAt: codexTime(m, "granted_at", "grantedAt"),
 			ExpiresAt: codexTime(m, "expires_at", "expiresAt"),
 		}

@@ -250,6 +250,7 @@
     '模型列表': { 'zh-TW':'模型列表', en:'Model catalog', ru:'Каталог моделей' },
     '搜索模型 ID': { 'zh-TW':'搜尋模型 ID', en:'Search model ID', ru:'Поиск ID модели' },
     '加载模型': { 'zh-TW':'載入模型', en:'Load models', ru:'Загрузить модели' },
+    '更新中…': { 'zh-TW':'更新中…', en:'Updating…', ru:'Обновление…' },
     '加载中…': { 'zh-TW':'載入中…', en:'Loading…', ru:'Загрузка…' },
     '禁用后无法调用，也不会出现在客户端模型列表中。': { 'zh-TW':'停用後無法呼叫，也不會出現在客戶端模型列表中。', en:'Disabled models cannot be called or listed to clients.', ru:'Отключённые модели нельзя вызывать, они скрыты от клиентов.' },
     '参考价': { 'zh-TW':'參考價', en:'Reference', ru:'Справочная' },
@@ -416,12 +417,41 @@
     '周六': { 'zh-TW':'週六', en:'Sat', ru:'Сб' },
     '周日': { 'zh-TW':'週日', en:'Sun', ru:'Вс' },
     '时区': { 'zh-TW':'時區', en:'Timezone', ru:'Часовой пояс' },
+    '主动重置次数': { 'zh-TW':'主動重設次數', en:'Limit resets', ru:'Сбросы лимита' },
+    '自动重置': { 'zh-TW':'自動重設', en:'Auto-reset', ru:'Автосброс' },
+    '到期时间': { 'zh-TW':'到期時間', en:'Expires', ru:'Истекает' },
+    '计划重置': { 'zh-TW':'預定重設', en:'Scheduled', ru:'Запланировано' },
+    '未提供到期时间': { 'zh-TW':'未提供到期時間', en:'No expiry provided', ru:'Дата не указана' },
+    '前往 Claude 查看': { 'zh-TW':'前往 Claude 查看', en:'Check on Claude', ru:'Открыть Claude' },
+    '未获取': { 'zh-TW':'未取得', en:'Unknown', ru:'Нет данных' },
+    '已提交': { 'zh-TW':'已送出', en:'Submitted', ru:'Отправлено' },
+    '已错过窗口': { 'zh-TW':'已錯過時段', en:'Window passed', ru:'Окно закрыто' },
+    '自动重置已开启': { 'zh-TW':'已開啟自動重設', en:'Auto-reset enabled', ru:'Автосброс включён' },
+    '自动重置已关闭': { 'zh-TW':'已關閉自動重設', en:'Auto-reset disabled', ru:'Автосброс выключен' },
+    '用券成功': { 'zh-TW':'用券成功', en:'Credit redeemed', ru:'Сброс выполнен' },
+    '重置券已使用': { 'zh-TW':'重設券已使用', en:'Already redeemed', ru:'Сброс уже использован' },
+    '已重置，CPA 冷却未清除': { 'zh-TW':'已重設，CPA 冷卻未清除', en:'Reset confirmed, CPA cooldown still active', ru:'Лимит сброшен, пауза CPA не снята' },
+    '结果未确认，不重复用券': { 'zh-TW':'尚未確認，不重複用券', en:'Unconfirmed, no duplicate redemption', ru:'Нет подтверждения, без повтора' },
+    '用券失败': { 'zh-TW':'用券失敗', en:'Reset failed', ru:'Ошибка сброса' },
+    '上次自动重置': { 'zh-TW':'上次自動重設', en:'Last auto-reset', ru:'Последний автосброс' },
+    '到期前 30–120 分钟随机选定时间，前后 8 分钟内自动用券。5 小时和每周额度都剩 100% 时跳过。': { 'zh-TW':'到期前 30–120 分鐘隨機選定時間，前後 8 分鐘內自動用券。5 小時和每週額度都剩 100% 時略過。', en:'Uses a credit within ±8 min of a random time 30–120 min before expiry. Skips when both session and weekly quotas are full.', ru:'Сброс за 30–120 мин до истечения, допуск ±8 мин. При двух полных квотах пропускается.' },
     '预热时间': { 'zh-TW':'預熱時間', en:'Run time', ru:'Время запуска' },
     '认证文件': { 'zh-TW':'認證檔', en:'Auth files', ru:'Файлы авторизации' },
     '选择认证文件': { 'zh-TW':'選擇認證檔', en:'Select auth files', ru:'Выберите авторизации' },
     '预热模型': { 'zh-TW':'預熱模型', en:'Target models', ru:'Модели прогрева' },
     '选择预热模型': { 'zh-TW':'選擇預熱模型', en:'Select models', ru:'Выберите модели' },
-    '每认证仅预热一个匹配模型': { 'zh-TW':'每認證僅預熱一個匹配模型', en:'Warms one matched model per auth', ru:'Прогрев одной модели на auth' },
+    'Claude 优先使用已选的 Haiku，每个账号最多尝试 3 个模型。': { 'zh-TW':'Claude 優先使用已選的 Haiku，每個帳號最多嘗試 3 個模型。', en:'Claude prefers selected Haiku models. Up to 3 models per account.', ru:'Для Claude приоритет у выбранных Haiku. До 3 моделей на аккаунт.' },
+    '尝试记录': { 'zh-TW':'嘗試記錄', en:'Attempts', ru:'Попытки' },
+    '换模型后成功': { 'zh-TW':'更換模型後成功', en:'Fallback succeeded', ru:'Другая модель сработала' },
+    '无权访问此模型': { 'zh-TW':'無權存取此模型', en:'Model access denied', ru:'Нет доступа к модели' },
+    '未找到模型或接口': { 'zh-TW':'找不到模型或介面', en:'Model or endpoint not found', ru:'Модель или API не найдены' },
+    '请求参数不受支持': { 'zh-TW':'不支援此請求參數', en:'Unsupported request parameters', ru:'Неподдерживаемые параметры' },
+    '没有可用的认证': { 'zh-TW':'沒有可用的認證', en:'No available credentials', ru:'Нет доступной авторизации' },
+    '服务执行异常': { 'zh-TW':'服務執行異常', en:'Server error', ru:'Ошибка сервера' },
+    '无法连接上游': { 'zh-TW':'無法連線至上游', en:'Upstream connection failed', ru:'Нет соединения с сервисом' },
+    '未返回具体原因': { 'zh-TW':'未提供具體原因', en:'No further details returned', ru:'Нет подробностей' },
+    '账号忙，请稍后重试': { 'zh-TW':'帳號忙碌，請稍後重試', en:'Account busy, try again later', ru:'Аккаунт занят, повторите позже' },
+    '请先同步额度再预热': { 'zh-TW':'請先同步額度再預熱', en:'Sync quota before warming up', ru:'Сначала обновите квоту' },
     '预热任务': { 'zh-TW':'預熱任務', en:'Warmup task', ru:'Задача прогрева' },
     '该认证无可用预热模型': { 'zh-TW':'該認證無可用預熱模型', en:'No warmup models for auth', ru:'Нет моделей для прогрева' },
     '预热失败': { 'zh-TW':'預熱失敗', en:'Warmup failed', ru:'Ошибка прогрева' },
@@ -510,6 +540,7 @@
     authQuotaPage: 1,
     authQuotaPageSize: 12,
     authQuotaPageRefreshing: false,
+    resetSaving: new Set(),
     authQuotaBatchPayload: null,
     authQuotaBatchSaving: false,
     authQuotaRequest: null,
@@ -1963,14 +1994,82 @@
     refreshActiveTab().catch(e => flash(e.message, false));
   }
 
+  // Keep only the current session's three presets in memory. A full refresh
+  // replaces the map, so late prefetches cannot repopulate a cleared session.
+  let overviewPresets = null;
+
+  function presetScope({ from, to, ...filters }) {
+    return JSON.stringify([apiBase(), new Date().toDateString(), filters]);
+  }
+
+  function fetchPreset(entry, filters) {
+    if (!entry.pending) {
+      const started = Date.now();
+      const query = overviewQuery({ ...filters, view: 'charts' });
+      entry.pending = api('GET', 'credit-manager/overview' + query).then(data => {
+        entry.data = data;
+        entry.time = started;
+        return data;
+      }).finally(() => { entry.pending = null; });
+    }
+    return entry.pending;
+  }
+
+  async function loadOverviewPreset(status) {
+    const seq = state.tabLoadSeq;
+    const cache = overviewPresets;
+    const range = $('overviewRangeFilter').value;
+    const filters = getOverviewFilterValues();
+    if (!cache || cache.scope !== presetScope(filters) || cache.session !== token() || !cache.entries.has(range)) {
+      return loadOverviewBundle();
+    }
+    const entry = cache.entries.get(range);
+    const apply = data => {
+      state.overview = { ...state.overview, ...data };
+      renderOverview(state.overview, true);
+    };
+    const age = Date.now() - entry.time;
+    if (entry.data && age >= 0 && age < 300000) {
+      apply(entry.data);
+      if (age < 15000) return;
+      status.textContent = t('更新中…');
+    }
+    const data = await fetchPreset(entry, filters);
+    if (seq !== state.tabLoadSeq || cache !== overviewPresets || cache.session !== token() || cache.scope !== presetScope(filters)) return;
+    apply(data);
+  }
+
   async function loadOverviewBundle() {
     const seq = state.tabLoadSeq;
-    const data = await api('GET', 'credit-manager/overview' + overviewQuery());
+    const range = $('overviewRangeFilter').value;
+    const filters = getOverviewFilterValues();
+    const scope = presetScope(filters);
+    const session = token();
+    overviewPresets = null;
+    const started = Date.now();
+    const data = await api('GET', 'credit-manager/overview' + overviewQuery(filters));
     if (seq !== state.tabLoadSeq) return null;
+    if (session !== token() || scope !== presetScope(filters)) return null;
     state.overview = data;
     renderKeys(data.keys || []);
     renderOverview(data);
     renderPricing(data.pricing || []);
+    if (state.currentTab === 'overview') {
+      const entries = new Map();
+      overviewPresets = { session, scope, entries };
+      for (const preset of ['today', '7', '30']) {
+        const entry = {};
+        entries.set(preset, entry);
+        if (preset === range) {
+          const { usage_by_model, usage_trend, usage_summary, filters: applied } = data;
+          entry.data = { usage_by_model, usage_trend, usage_summary, filters: applied };
+          entry.time = started;
+        } else {
+          // A failed prefetch is retried on click, without hiding the active range.
+          fetchPreset(entry, { ...filters, ...presetRangeDates(preset) }).catch(() => {});
+        }
+      }
+    }
     return data;
   }
 
@@ -2045,7 +2144,7 @@
       $('overviewFromFilter').value = overviewDateInput(range.from);
       $('overviewToFilter').value = overviewDateInput(range.to);
     }
-    refreshCustomControls();
+    ['overviewRangeFilter', 'overviewFromFilter', 'overviewToFilter'].forEach(id => refreshCustomControl($(id)));
   }
 
   function setUsageRangeVisibility() {
@@ -2077,7 +2176,7 @@
       source: value('overviewSourceFilter'),
       from: range.from,
       to: range.to,
-      limit: '5000',
+      include_recent: '0',
       tz_offset_minutes: String(-new Date().getTimezoneOffset()),
     };
     if (filter.from) filter.from = new Date(filter.from).toISOString();
@@ -2086,9 +2185,9 @@
     return filter;
   }
 
-  function overviewQuery() {
+  function overviewQuery(filters) {
     const params = new URLSearchParams();
-    Object.entries(getOverviewFilterValues()).forEach(([key, value]) => {
+    Object.entries(filters).forEach(([key, value]) => {
       if (value !== '') params.set(key, value);
     });
     return '?' + params.toString();
@@ -2539,6 +2638,7 @@
     state.tabLoadSeq += 1;
     state.keyLoadSeq += 1;
     state.overview = null;
+    overviewPresets = null;
     state.keys = [];
     state.keyPage = 1;
     state.keySearch = '';
@@ -2546,6 +2646,7 @@
     state.authQuotas = null;
     state.authQuotaRequest = null;
     state.authQuotaEpoch += 1;
+    state.resetSaving.clear();
     state.authQuotaWeeks = {};
     state.authQuotaCurrentWeeks = {};
     state.authQuotaRefreshing = {};
@@ -3100,24 +3201,31 @@
     refreshCustomControl(select);
   }
 
-  function renderFilterState(kind, labels) {
-    const range = $(kind + 'RangeFilter').value;
-    const group = document.querySelector('[data-range-for="' + kind + '"]');
+  function highlightRange(group, range) {
     group.querySelectorAll('[data-range]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.range === range));
     });
+  }
+
+  function renderFilterState(kind, labels) {
+    const group = document.querySelector('[data-range-for="' + kind + '"]');
+    const range = $(kind + 'RangeFilter').value;
+    highlightRange(group, range);
+    group.dataset.appliedRange = range;
     const badge = $(kind + 'FilterState');
     badge.textContent = labels.join(' · ');
     badge.hidden = !labels.length || (labels.length === 1 && !!group.querySelector('[aria-pressed="true"]'));
   }
 
-  function renderOverview(data) {
+  function renderOverview(data, chartsOnly = false) {
     const keys = (data.keys || []).filter(key => !key.revoked_at);
     const items = data.recent_usage || [];
-    state.usedAuths = data.used_auths || [];
-    renderOverviewModelFilter(data.used_models || []);
-    renderAuthSearchOptions('overview');
-    renderAuthSearchOptions('usage');
+    if (!chartsOnly) {
+      state.usedAuths = data.used_auths || [];
+      renderOverviewModelFilter(data.used_models || []);
+      renderAuthSearchOptions('overview');
+      renderAuthSearchOptions('usage');
+    }
     const activeKeys = keys.filter(k => k.enabled && !k.revoked_at).length;
     const summary = data.usage_summary;
     const totalTokens = summary ? Number(summary.total_tokens || 0) : items.reduce((sum, item) => sum + usageTokens(item), 0);
@@ -5791,6 +5899,64 @@
     }
   }
 
+  function resetCreditPanel(item, kind, now) {
+    if (kind !== 'codex' && kind !== 'claude') return '';
+    const count = authQuotaValue(item, 'reset_credits');
+    const setting = authQuotaValue(item, 'auto_reset');
+    const enabled = setting?.enabled === true;
+    const id = authQuotaValue(item, 'auth_id') || '';
+    const index = authQuotaValue(item, 'auth_index') || '';
+    const disabled = !id || !index || !setting || state.resetSaving.has(id) || state.authQuotaPageRefreshing ||
+      state.authQuotaRefreshing[id] || state.authQuotaWarming[id];
+    const offers = (authQuotaValue(item, 'reset_offers') || []).filter(o => Date.parse(o.expires_at) > now);
+    const rule = t('到期前 30–120 分钟随机选定时间，前后 8 分钟内自动用券。5 小时和每周额度都剩 100% 时跳过。');
+    const control = kind === 'claude'
+      ? '<a href="https://claude.ai/settings/usage" target="_blank" rel="noopener noreferrer">'+esc(t('前往 Claude 查看'))+' ↗</a>'
+      : '<button type="button" class="credit-toggle" role="switch" aria-checked="'+enabled+'" aria-label="'+
+        esc(t('自动重置')+' · '+authQuotaValue(item,'display_name'))+'" title="'+esc(rule)+'" data-auth-id="'+esc(id)+
+        '" data-auth-index="'+esc(index)+'"'+(disabled ? ' disabled' : '')+'>'+esc(t('自动重置'))+'<i aria-hidden="true"></i></button>';
+    const times = offers.map((o, i) => {
+      const name = t('到期时间') + (offers.length > 1 ? ' #'+(i+1) : '');
+      const expiry = '<div class="credit-time"><span>'+esc(name)+'</span><time>'+esc(authQuotaTime(o.expires_at))+'</time></div>';
+      if (!enabled || !o.target_at) return expiry;
+      const plan = o.attempted ? t('已提交') : Date.parse(o.target_at)+480000 < now ? t('已错过窗口') : authQuotaTime(o.target_at)+' ±8 min';
+      return expiry+'<div class="credit-time planned"><span>'+esc(t('计划重置'))+'</span><time>'+esc(plan)+'</time></div>';
+    }).join('');
+    const last = setting?.latest;
+    const results = { reset:'用券成功', already_redeemed:'重置券已使用', unconfirmed:'结果未确认，不重复用券', cooldown_failed:'已重置，CPA 冷却未清除' };
+    const outcome = last && (/^http_[0-9]{3}$/.test(last.status) ? t('用券失败')+' · HTTP '+last.status.slice(5) : t(results[last.status] || '结果未确认，不重复用券'));
+    return '<section class="reset-credits"><div class="credit-head"><span>'+esc(t('主动重置次数'))+' <strong>'+
+      esc(count == null ? t('未获取') : String(count))+'</strong></span>'+control+'</div>'+
+      (times || (Number(count)>0 ? '<small>'+esc(t('未提供到期时间'))+'</small>' : ''))+
+      (enabled ? '<small>'+esc(rule)+'</small>' : '')+
+      (last ? '<small>'+esc(t('上次自动重置')+' · '+authQuotaShortTime(last.at)+' · '+outcome)+'</small>' : '')+'</section>';
+  }
+
+  async function toggleAutoReset(button) {
+    const epoch = state.authQuotaEpoch;
+    const id = button.dataset.authId;
+    const enabled = button.getAttribute('aria-checked') !== 'true';
+    if (!id || state.resetSaving.has(id)) return;
+    state.resetSaving.add(id);
+    button.disabled = true;
+    try {
+      const result = await api('POST','credit-manager/auth-quotas/auto-reset', {
+        provider:'codex', auth_id:id, auth_index:button.dataset.authIndex, enabled,
+      });
+      if (epoch !== state.authQuotaEpoch) return;
+      if (result?.enabled !== enabled) throw new Error(t('未获取'));
+      const item = state.authQuotas?.items?.find(row => row.auth_id === id && row.auth_index === button.dataset.authIndex);
+      if (item) item.auto_reset = { enabled };
+      flash(enabled ? '自动重置已开启' : '自动重置已关闭', true);
+      await loadAuthQuotas();
+    } finally {
+      if (epoch === state.authQuotaEpoch) {
+        state.resetSaving.delete(id);
+        if (state.currentTab === 'auth-quotas') renderAuthQuotas();
+      }
+    }
+  }
+
   function renderAuthQuotas(result) {
     if (result) state.authQuotas = result;
     const payload = state.authQuotas || {};
@@ -5852,29 +6018,51 @@
       const availableEmpty = costs.available === '—';
       const remainingTitle = remainingEmpty ? forecastHint : costs.remaining;
       const availableTitle = availableEmpty ? forecastHint : costs.available;
-      return '<article class="card auth-quota-card'+(refreshing ? ' is-refreshing' : '')+(needsUpstream ? ' needs-upstream' : '')+'" data-provider="'+esc(provider || 'unknown')+'"><header class="auth-quota-header"><div class="auth-quota-identity"><div class="auth-quota-identity-row"><div class="auth-quota-identity-main"><span class="auth-quota-provider-icon" aria-hidden="true">'+authQuotaProviderIcon(provider)+'</span><p class="auth-quota-provider'+(authQuotaProviderIsBrand(provider) ? '' : ' is-custom')+'" title="'+esc(provider || t('未知提供商'))+'">'+esc(authQuotaProviderName(provider))+'</p>'+planLabel+'</div><span class="badge '+badge.tone+'">'+esc(badge.text)+'</span></div><div class="auth-quota-account-row"><h2 class="auth-quota-title" title="'+esc(authQuotaValue(item, 'display_name') || t('未命名认证'))+'">'+esc(authQuotaValue(item, 'display_name') || t('未命名认证'))+'</h2><p class="auth-quota-sync" title="上次同步 '+esc(authQuotaTime(authQuotaValue(item, 'last_success_at')))+'"><span class="auth-quota-sync-icon" aria-hidden="true">'+authQuotaIcon('clock')+'</span><span>同步</span> '+esc(authQuotaShortTime(authQuotaValue(item, 'last_success_at')))+'</p></div>'+ (warmupStatus ? '<div class="auth-quota-warmup-row">'+warmupStatus+'</div>' : '') +'</div><div class="auth-quota-cost-grid"><div class="auth-quota-cost"><span>'+authQuotaIcon('coin')+esc(t('当前费用'))+'</span><strong title="'+esc(costs.used)+'">'+esc(costs.used)+'</strong></div><div class="auth-quota-cost'+(remainingEmpty ? ' is-muted' : '')+'" title="'+esc(remainingTitle)+'"><span>'+authQuotaIcon('wallet')+esc(t('预估剩余'))+'</span><strong title="'+esc(remainingTitle)+'">'+esc(costs.remaining)+'</strong></div><div class="auth-quota-cost'+(availableEmpty ? ' is-muted' : '')+'" title="'+esc(availableTitle)+'"><span>'+authQuotaIcon('trend')+esc(t('预计可用'))+'</span><strong title="'+esc(availableTitle)+'">'+esc(costs.available)+'</strong></div>'+concurrentInput+'</div><div class="auth-quota-header-tools">'+weekSelect+'<div class="auth-quota-actions">'+warmupBtn+reloadBtn+'</div></div></header>'+(error ? '<div class="auth-quota-error">'+esc(error)+'</div>' : '')+'<div class="auth-quota-window-grid">'+cards+'</div></article>';
+      return '<article class="card auth-quota-card'+(refreshing ? ' is-refreshing' : '')+(needsUpstream ? ' needs-upstream' : '')+'" data-provider="'+esc(provider || 'unknown')+'"><header class="auth-quota-header"><div class="auth-quota-identity"><div class="auth-quota-identity-row"><div class="auth-quota-identity-main"><span class="auth-quota-provider-icon" aria-hidden="true">'+authQuotaProviderIcon(provider)+'</span><p class="auth-quota-provider'+(authQuotaProviderIsBrand(provider) ? '' : ' is-custom')+'" title="'+esc(provider || t('未知提供商'))+'">'+esc(authQuotaProviderName(provider))+'</p>'+planLabel+'</div><span class="badge '+badge.tone+'">'+esc(badge.text)+'</span></div><div class="auth-quota-account-row"><h2 class="auth-quota-title" title="'+esc(authQuotaValue(item, 'display_name') || t('未命名认证'))+'">'+esc(authQuotaValue(item, 'display_name') || t('未命名认证'))+'</h2><p class="auth-quota-sync" title="上次同步 '+esc(authQuotaTime(authQuotaValue(item, 'last_success_at')))+'"><span class="auth-quota-sync-icon" aria-hidden="true">'+authQuotaIcon('clock')+'</span><span>同步</span> '+esc(authQuotaShortTime(authQuotaValue(item, 'last_success_at')))+'</p></div>'+ (warmupStatus ? '<div class="auth-quota-warmup-row">'+warmupStatus+'</div>' : '') +'</div><div class="auth-quota-cost-grid"><div class="auth-quota-cost"><span>'+authQuotaIcon('coin')+esc(t('当前费用'))+'</span><strong title="'+esc(costs.used)+'">'+esc(costs.used)+'</strong></div><div class="auth-quota-cost'+(remainingEmpty ? ' is-muted' : '')+'" title="'+esc(remainingTitle)+'"><span>'+authQuotaIcon('wallet')+esc(t('预估剩余'))+'</span><strong title="'+esc(remainingTitle)+'">'+esc(costs.remaining)+'</strong></div><div class="auth-quota-cost'+(availableEmpty ? ' is-muted' : '')+'" title="'+esc(availableTitle)+'"><span>'+authQuotaIcon('trend')+esc(t('预计可用'))+'</span><strong title="'+esc(availableTitle)+'">'+esc(costs.available)+'</strong></div>'+concurrentInput+'</div><div class="auth-quota-header-tools">'+weekSelect+'<div class="auth-quota-actions">'+warmupBtn+reloadBtn+'</div></div>'+resetCreditPanel(item,kind,now)+'</header>'+(error ? '<div class="auth-quota-error">'+esc(error)+'</div>' : '')+'<div class="auth-quota-window-grid">'+cards+'</div></article>';
     }).join('');
     $('authQuotaList').innerHTML = authQuotaStatusBanner(items) + cardsHtml;
   }
+  function warmupReason(attempt) {
+    const labels = {
+      missing_api_key: '认证令牌缺失，请重新 OAuth 登录', xai_auth_required: 'XAI access token 已过期，请重新 OAuth 登录',
+      unauthorized: '认证已失效，请重新 OAuth 登录', forbidden: '无权访问此模型', not_found: '未找到模型或接口',
+      invalid_request: '请求参数不受支持', auth_unavailable: '没有可用的认证', target_unavailable: '所选模型不可用',
+      rate_limited: '上游限流', timeout: '请求超时', canceled: '客户端已取消', network_error: '无法连接上游',
+      server_error: '服务执行异常', execution_failed: '未返回具体原因',
+    };
+    const code = authQuotaValue(attempt, 'error_code');
+    const http = Number(authQuotaValue(attempt, 'http_status'));
+    return [http ? 'HTTP ' + http : '', t(labels[code] || '未返回具体原因')].filter(Boolean).join(' · ');
+  }
+
   function authQuotaWarmupStatus(warmup) {
     const status = String(authQuotaValue(warmup, 'status') || '');
     if (!status) return '';
     const completed = authQuotaValue(warmup, 'completed_at') || authQuotaValue(warmup, 'started_at');
-    const labels = { running: '预热中', succeeded: '已预热', skipped: '未预热', failed: '预热失败' };
-    const error = authQuotaValue(warmup, 'error_code');
-    const errorLabels = { missing_api_key: '认证令牌缺失，请重新 OAuth 登录', xai_auth_required: 'XAI access token 已过期，请重新 OAuth 登录', unauthorized: '认证已失效，请重新 OAuth 登录', rate_limited: '上游限流', timeout: '请求超时', target_unavailable: '所选模型不可用', execution_failed: '上游执行失败' };
+    const attempts = authQuotaValue(warmup, 'attempts') || [];
+    const labels = { running: '预热中', succeeded: attempts.length > 1 ? '换模型后成功' : '已预热', skipped: '未预热', failed: '预热失败' };
     const model = String(authQuotaValue(warmup, 'model') || '').trim();
+    const failed = status === 'failed' || status === 'skipped';
+    const errorText = failed ? warmupReason(attempts.at(-1) || warmup) : '';
     const input = Number(authQuotaValue(warmup, 'input_tokens') || 0);
     const output = Number(authQuotaValue(warmup, 'output_tokens') || 0);
     const observed = status === 'succeeded' && !!authQuotaValue(warmup, 'window_observed');
-    const errorText = errorLabels[error] || error;
     const usageText = status === 'succeeded' ? (input+' 输入 / '+output+' 输出') : '';
-    const detail = [labels[status] || status, model, usageText, errorText].filter(Boolean).join(' · ');
+    const label = t(labels[status] || status);
+    const detail = [label, model, usageText, errorText].filter(Boolean).join(' · ');
     const time = completed ? '<time>'+esc(authQuotaShortTime(completed))+'</time>' : '';
-    if (status === 'failed') {
-      return '<p class="auth-quota-warmup-status is-failed" title="'+esc(detail)+'"><span class="auth-quota-warmup-main"><span>预热失败</span><em class="auth-quota-warmup-error">'+esc(errorText || '上游执行失败')+'</em></span>'+time+'</p>';
-    }
-    return '<p class="auth-quota-warmup-status is-'+esc(status)+'" title="'+esc(detail)+'"><span class="auth-quota-warmup-main"><span>'+esc(labels[status] || status)+'</span>'+(observed ? '<i class="auth-quota-warmup-observed">窗口已更新</i>' : '')+'</span>'+time+'</p>';
+    const badge = observed ? '<i class="auth-quota-warmup-observed">'+esc(t('窗口已更新'))+'</i>' : '';
+    const summary = '<p class="auth-quota-warmup-status is-'+esc(status)+'" title="'+esc(detail)+'">' +
+      '<span class="auth-quota-warmup-main"><span>'+esc(label)+'</span>'+badge+'</span>'+time+'</p>';
+    const current = '<div class="warmup-outcome">'+esc([model, errorText].filter(Boolean).join(' · '))+'</div>';
+    if (attempts.length < 2) return summary + (model || errorText ? current : '');
+    const rows = attempts.map(attempt => {
+      const error = authQuotaValue(attempt, 'error_code');
+      return '<li><strong>'+esc(authQuotaValue(attempt, 'model'))+'</strong> · ' +
+        esc(error ? warmupReason(attempt) : t('已预热'))+'</li>';
+    }).join('');
+    return summary + current + '<details class="warmup-attempts"><summary>'+esc(t('尝试记录'))+
+      ' ('+attempts.length+')</summary><ol>'+rows+'</ol></details>';
   }
 
   // Opening the tab reuses a prefetch that is still in flight for the same
@@ -6099,7 +6287,18 @@
       const item = authQuotaValue(result, 'item') || result;
       delete state.authQuotaWarming[itemKey];
       if (!item || !replaceAuthQuotaItem(item)) await loadAuthQuotas();
-      flash('预热完成', true);
+      if (epoch !== state.authQuotaEpoch) return;
+      const run = authQuotaValue(item, 'warmup');
+      const attempts = authQuotaValue(run, 'attempts') || [];
+      const status = authQuotaValue(run, 'status');
+      const ok = status === 'succeeded';
+      const label = ok ? (attempts.length > 1 ? '换模型后成功' : '预热完成') : (status === 'skipped' ? '未预热' : '预热失败');
+      flash([t(label), authQuotaValue(run, 'model'), ok ? '' : warmupReason(attempts.at(-1) || run)].filter(Boolean).join(' · '), ok);
+    } catch (e) {
+      if (epoch !== state.authQuotaEpoch) return;
+      if (e.message === 'warmup account busy') throw new Error(t('账号忙，请稍后重试'));
+      if (e.message === 'refresh auth quota before warming up') throw new Error(t('请先同步额度再预热'));
+      throw e;
     } finally {
       delete state.authQuotaWarming[itemKey];
       if (epoch === state.authQuotaEpoch && state.currentTab === 'auth-quotas') renderAuthQuotas();
@@ -6260,7 +6459,7 @@
       const models = Array.isArray(authQuotaValue(schedule, 'models')) ? authQuotaValue(schedule, 'models') : [];
       const frequency = authQuotaValue(schedule, 'frequency') === 'weekly' ? 'weekly' : (authQuotaValue(schedule, 'frequency') === 'once' ? 'once' : 'daily');
       const weekday = authWarmupWeekdayValues(schedule);
-      return '<article class="auth-warmup-task" data-schedule-id="'+esc(id)+'"><header class="auth-warmup-task-head"><div class="auth-warmup-task-title"><span class="auth-warmup-task-index">'+String(index + 1).padStart(2, '0')+'</span><input class="auth-warmup-task-name" value="'+esc(name)+'" aria-label="任务名称"/></div><div class="auth-warmup-task-actions"><label class="auth-warmup-task-toggle" title="启用此任务"><input class="auth-warmup-task-enabled" type="checkbox" role="switch"'+(authQuotaValue(schedule, 'enabled') ? ' checked' : '')+'/><i aria-hidden="true"></i></label><button type="button" class="icon-btn auth-warmup-task-delete" title="删除任务" aria-label="删除 '+esc(name)+'">'+uiIcon('trash')+'</button></div></header><div class="auth-warmup-task-grid"><label><span>频率</span><select class="auth-warmup-task-frequency" aria-label="频率">'+authWarmupFrequencyOptions(frequency)+'</select></label><label class="auth-warmup-task-weekday"><span>星期</span><select class="auth-warmup-task-weekdays" multiple data-empty-text="选择星期" aria-label="星期">'+authWarmupWeekdayOptions(weekday)+'</select></label><label><span>时区</span><select class="auth-warmup-task-timezone" aria-label="时区">'+authWarmupTimezoneOptions(authQuotaValue(schedule, 'timezone') || 'Asia/Shanghai')+'</select></label><label class="auth-warmup-task-datetime"><span>预热时间</span><input class="auth-warmup-task-warmup-datetime" type="datetime-local" value="'+esc(authWarmupDateTimeValue(schedule))+'"/></label><label class="auth-warmup-task-clock"><span>预热时间</span><input class="auth-warmup-task-warmup-at" type="time" value="'+esc(authQuotaValue(schedule, 'warmup_at') || '03:50')+'"/></label></div><div class="auth-warmup-task-pickers"><label><span>认证文件</span><select class="auth-warmup-task-auths" multiple data-empty-text="选择认证文件" aria-label="认证文件">'+authWarmupAuthSelectOptions(auths)+'</select></label><label><span>预热模型</span><select class="auth-warmup-task-models" multiple data-empty-text="选择预热模型" aria-label="预热模型">'+authWarmupSelectOptions(authWarmupModelOptions(models), models)+'</select></label></div><footer><span class="auth-warmup-task-summary"></span><span>每认证仅预热一个匹配模型</span></footer></article>';
+      return '<article class="auth-warmup-task" data-schedule-id="'+esc(id)+'"><header class="auth-warmup-task-head"><div class="auth-warmup-task-title"><span class="auth-warmup-task-index">'+String(index + 1).padStart(2, '0')+'</span><input class="auth-warmup-task-name" value="'+esc(name)+'" aria-label="任务名称"/></div><div class="auth-warmup-task-actions"><label class="auth-warmup-task-toggle" title="启用此任务"><input class="auth-warmup-task-enabled" type="checkbox" role="switch"'+(authQuotaValue(schedule, 'enabled') ? ' checked' : '')+'/><i aria-hidden="true"></i></label><button type="button" class="icon-btn auth-warmup-task-delete" title="删除任务" aria-label="删除 '+esc(name)+'">'+uiIcon('trash')+'</button></div></header><div class="auth-warmup-task-grid"><label><span>频率</span><select class="auth-warmup-task-frequency" aria-label="频率">'+authWarmupFrequencyOptions(frequency)+'</select></label><label class="auth-warmup-task-weekday"><span>星期</span><select class="auth-warmup-task-weekdays" multiple data-empty-text="选择星期" aria-label="星期">'+authWarmupWeekdayOptions(weekday)+'</select></label><label><span>时区</span><select class="auth-warmup-task-timezone" aria-label="时区">'+authWarmupTimezoneOptions(authQuotaValue(schedule, 'timezone') || 'Asia/Shanghai')+'</select></label><label class="auth-warmup-task-datetime"><span>预热时间</span><input class="auth-warmup-task-warmup-datetime" type="datetime-local" value="'+esc(authWarmupDateTimeValue(schedule))+'"/></label><label class="auth-warmup-task-clock"><span>预热时间</span><input class="auth-warmup-task-warmup-at" type="time" value="'+esc(authQuotaValue(schedule, 'warmup_at') || '03:50')+'"/></label></div><div class="auth-warmup-task-pickers"><label><span>认证文件</span><select class="auth-warmup-task-auths" multiple data-empty-text="选择认证文件" aria-label="认证文件">'+authWarmupAuthSelectOptions(auths)+'</select></label><label><span>预热模型</span><select class="auth-warmup-task-models" multiple data-empty-text="选择预热模型" aria-label="预热模型">'+authWarmupSelectOptions(authWarmupModelOptions(models), models)+'</select></label></div><footer><span class="auth-warmup-task-summary"></span><span>Claude 优先使用已选的 Haiku，每个账号最多尝试 3 个模型。</span></footer></article>';
     }).join('');
     initCustomControls(list);
     list.querySelectorAll('.auth-warmup-task').forEach(card => {
@@ -6381,6 +6580,7 @@
     $('authQuotaPageSize').addEventListener('change', async event => {
       try {
         state.authQuotaEpoch += 1;
+        state.resetSaving.clear();
         state.authQuotaPageSize = Number(event.target.value);
         state.authQuotaPage = 1;
         await loadAuthQuotas();
@@ -6389,6 +6589,7 @@
     $('btnAuthQuotaPrev').addEventListener('click', async () => {
       try {
         state.authQuotaEpoch += 1;
+        state.resetSaving.clear();
         state.authQuotaPage = Math.max(1, page - 1);
         await loadAuthQuotas();
       } catch (e) { flash(e.message, false); }
@@ -6396,6 +6597,7 @@
     $('btnAuthQuotaNext').addEventListener('click', async () => {
       try {
         state.authQuotaEpoch += 1;
+        state.resetSaving.clear();
         state.authQuotaPage = Math.min(totalPages, page + 1);
         await loadAuthQuotas();
       } catch (e) { flash(e.message, false); }
@@ -6724,12 +6926,14 @@
   syncListSearchClearButtons();
   $('authQuotaProviderFilter').addEventListener('change', () => {
     state.authQuotaEpoch += 1;
+    state.resetSaving.clear();
     state.authQuotaProvider = $('authQuotaProviderFilter').value || '';
     state.authQuotaPage = 1;
     loadAuthQuotas().catch(e => flash(e.message, false));
   });
   $('authQuotaNameFilter').addEventListener('input', () => {
     state.authQuotaEpoch += 1;
+    state.resetSaving.clear();
     state.authQuotaName = $('authQuotaNameFilter').value || '';
     state.authQuotaPage = 1;
     window.clearTimeout(authQuotaSearchTimer);
@@ -6869,6 +7073,11 @@
     });
   }
   $('authQuotaList').addEventListener('click', async event => {
+    const toggle = event.target.closest('.credit-toggle');
+    if (toggle) {
+      try { await toggleAutoReset(toggle); } catch (e) { flash(e.message, false); }
+      return;
+    }
     if (event.target.closest('#btnAuthQuotaBannerRefresh')) {
       refreshVisibleAuthQuotas().catch(e => flash(e.message, false));
       return;
@@ -6972,19 +7181,30 @@
     group.addEventListener('click', async event => {
       const button = event.target.closest('[data-range]');
       if (!button) return;
+      if (group.getAttribute('aria-busy') && range.value === button.dataset.range) return;
       range.value = button.dataset.range;
+      highlightRange(group, range.value);
       range.dispatchEvent(new Event('change', { bubbles: true }));
       // Ignore earlier responses if a second range is requested before the first completes.
       const seq = ++state.tabLoadSeq;
       latest = seq;
+      const status = group.closest('.overview-heading').querySelector('.range-status');
       group.setAttribute('aria-busy', 'true');
+      status.textContent = t('加载中…');
       try {
-        if (kind === 'overview') await loadOverviewBundle();
+        if (kind === 'overview') await loadOverviewPreset(status);
         else await loadUsage(true);
       } catch (e) {
-        if (seq === state.tabLoadSeq) flash(e.message, false);
+        if (seq !== state.tabLoadSeq) return;
+        range.value = group.dataset.appliedRange || 'today';
+        highlightRange(group, range.value);
+        range.dispatchEvent(new Event('change', { bubbles: true }));
+        flash(e.message, false);
       } finally {
-        if (seq === latest) group.removeAttribute('aria-busy');
+        if (seq === latest) {
+          group.removeAttribute('aria-busy');
+          status.textContent = '';
+        }
       }
     });
   });

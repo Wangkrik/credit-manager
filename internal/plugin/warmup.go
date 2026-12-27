@@ -17,6 +17,7 @@ import (
 	"github.com/yuluo688/credit-manager/internal/store"
 	"github.com/yuluo688/credit-manager/internal/usageparse"
 
+	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
 )
 
@@ -56,62 +57,82 @@ func (hostAuthWarmupExecutor) ExecuteAuthWarmup(ctx context.Context, request ser
 	if err != nil {
 		return service.AuthWarmupResult{}, err
 	}
+	// The manual picker can supply a large catalog. Bound billable attempts
+	// and keep every fallback on the same credential and warmup run.
+	const maxAttempts = 3
+	var result service.AuthWarmupResult
+	var lastErr error
 	for _, model := range request.Models {
+		if err := ctx.Err(); err != nil {
+			return result, err
+		}
+		if len(result.Attempts) >= maxAttempts {
+			break
+		}
 		model = strings.TrimSpace(model)
 		if model == "" {
 			continue
 		}
 		nonce, err := newWarmupNonce()
 		if err != nil {
-			return service.AuthWarmupResult{}, err
+			return result, err
 		}
 		lease := &warmupLease{RunID: request.RunID, Nonce: nonce, Auth: request.Auth, Model: model, StartedAt: startedAt, ExpiresAt: startedAt.Add(2 * time.Minute)}
 		registerWarmupLease(lease)
 		headers := make(http.Header)
 		headers.Set(authWarmupHeader, nonce)
-		response, _, status, err := hostModelExecute("", pluginapi.ExecutorRequest{
+		response, responseHeaders, status, err := hostModelExecute("", pluginapi.ExecutorRequest{
 			SourceFormat: firstNonEmpty(request.EntryProtocol, "openai"),
 			Format:       firstNonEmpty(request.EntryProtocol, "openai"),
 			Model:        model,
 			Headers:      headers,
 		}, body, false, hostExecOptions{PinAuthID: request.Auth.AuthID, RawHeaders: true})
-		if err != nil && isWarmupTargetUnavailable(err) {
-			finishWarmupLease(nonce, time.Now().UTC(), money.TokenUsage{})
-			continue
+		result.Model = model
+		if err == nil && (status < http.StatusOK || status >= http.StatusMultipleChoices) {
+			err = warmupResponseError(status, response)
 		}
-		if err != nil {
-			finishWarmupLease(nonce, time.Now().UTC(), money.TokenUsage{})
-			return service.AuthWarmupResult{}, err
+		if err == nil {
+			result.Usage = usageparse.FromResponseBody(response, request.EntryProtocol).Usage
+			finishWarmupLease(nonce, time.Now().UTC(), result.Usage)
+			result.Attempts = append(result.Attempts, store.AuthWarmupAttempt{Model: model})
+			return result, nil
 		}
-		if status < http.StatusOK || status >= http.StatusMultipleChoices {
-			finishWarmupLease(nonce, time.Now().UTC(), money.TokenUsage{})
-			return service.AuthWarmupResult{}, warmupResponseError(status, response)
+		finishWarmupLease(nonce, time.Now().UTC(), money.TokenUsage{})
+		attempt := service.WarmupFailure(request.Auth.Provider, model, err)
+		result.Attempts = append(result.Attempts, attempt)
+		lastErr = err
+		// A different model cannot fix invalid credentials or a canceled operation.
+		var detail *pluginabi.Error
+		if attempt.HTTPStatus == http.StatusUnauthorized || attempt.ErrorCode == "missing_api_key" || attempt.ErrorCode == "unauthorized" ||
+			attempt.ErrorCode == "canceled" || responseHeaders.Get("Retry-After") != "" ||
+			(errors.As(err, &detail) && detail.RetryAfterSeconds > 0) {
+			break
 		}
-		parsed := usageparse.FromResponseBody(response, request.EntryProtocol)
-		finishWarmupLease(nonce, time.Now().UTC(), parsed.Usage)
-		return service.AuthWarmupResult{Usage: parsed.Usage, Model: model}, nil
 	}
-	return service.AuthWarmupResult{}, service.ErrAuthWarmupModelUnavailable
+	for _, attempt := range result.Attempts {
+		if attempt.ErrorCode != "target_unavailable" {
+			return result, lastErr
+		}
+	}
+	return result, service.ErrAuthWarmupModelUnavailable
 }
 
 // warmupResponseError retains only safe, actionable upstream classifications.
 // Never persist opaque provider bodies because they can contain request context.
 func warmupResponseError(status int, body []byte) error {
 	message := strings.ToLower(string(body))
+	reason := fmt.Sprintf("warmup request returned status %d", status)
 	switch {
 	case strings.Contains(message, "missing api key"):
-		return errors.New("warmup request missing API key")
+		reason = "warmup request missing API key"
 	case strings.Contains(message, "unauthorized"), status == http.StatusUnauthorized:
-		return errors.New("warmup request unauthorized")
+		reason = "warmup request unauthorized"
 	case strings.Contains(message, "rate limit"), status == http.StatusTooManyRequests:
-		return errors.New("warmup request rate limited")
-	default:
-		return fmt.Errorf("warmup request returned status %d", status)
+		reason = "warmup request rate limited"
+	case strings.Contains(message, "model_not_found"), strings.Contains(message, "unsupported model"), strings.Contains(message, "model not found"):
+		reason = "warmup target unavailable"
 	}
-}
-
-func isWarmupTargetUnavailable(err error) bool {
-	return err != nil && strings.Contains(strings.ToLower(err.Error()), "warmup target unavailable")
+	return pluginabi.NewError("warmup_failed", reason, status)
 }
 
 func newWarmupNonce() (string, error) {

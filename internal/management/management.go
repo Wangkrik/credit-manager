@@ -41,6 +41,7 @@ func Routes() []pluginapi.ManagementRoute {
 		{http.MethodGet, "credit-manager/plan-accounts"},
 		{http.MethodGet, "credit-manager/auth-quotas"},
 		{http.MethodPost, "credit-manager/auth-quotas/refresh"},
+		{http.MethodPost, "credit-manager/auth-quotas/auto-reset"},
 		{http.MethodPost, "credit-manager/auth-quotas/warmup"},
 		{http.MethodGet, "credit-manager/auth-quotas/warmup/settings"},
 		{http.MethodPost, "credit-manager/auth-quotas/warmup/settings"},
@@ -172,6 +173,8 @@ func Handle(ctx context.Context, req pluginapi.ManagementRequest) (pluginapi.Man
 		return getAuthQuotas(ctx, svc, req.Query)
 	case req.Method == http.MethodPost && path == "credit-manager/auth-quotas/refresh":
 		return refreshAuthQuota(ctx, svc, req.Body)
+	case req.Method == http.MethodPost && path == "credit-manager/auth-quotas/auto-reset":
+		return updateAutoReset(ctx, svc, req.Body)
 	case req.Method == http.MethodPost && path == "credit-manager/auth-quotas/warmup":
 		return warmupAuthQuota(ctx, svc, req.Body)
 	case req.Method == http.MethodGet && path == "credit-manager/auth-quotas/warmup/settings":

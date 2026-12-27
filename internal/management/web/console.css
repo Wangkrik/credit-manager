@@ -878,6 +878,10 @@ html.cm-embedded .connection-modal { max-height: calc(100dvh - 96px); }
 .overview-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .overview-heading h2 { flex: none; margin: 0; font-size: clamp(1.16rem, 2.3vw, 1.48rem); font-weight: 740; letter-spacing: -.03em; }
 .range-tools { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: none; }
+.range-status { color: var(--accent); font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.range-status:empty { display: none; }
+.quick-ranges[aria-busy="true"] button[aria-pressed="true"] { box-shadow: inset 0 -2px var(--accent); cursor: progress; }
+.tabpane:has(.quick-ranges[aria-busy="true"]) > .stats { opacity: .55; }
 .quick-ranges { background: var(--card-bg); box-shadow: var(--shadow); }
 .quick-ranges button { padding: 6px 13px; }
 .quick-ranges button[aria-pressed="true"], .filter-toggle[aria-expanded="true"] {
@@ -1329,14 +1333,30 @@ html[data-palette="dark"] .auth-quota-card[data-provider="antigravity"] .auth-qu
 .auth-quota-card.is-refreshing .auth-quota-reload-icon svg { animation: auth-quota-spin .9s linear infinite; }
 @keyframes auth-quota-spin { to { transform: rotate(360deg); } }
 
+.reset-credits { display: grid; gap: 5px; min-width: 0; padding: 7px 10px; background: var(--table-head); border: 1px solid var(--line-soft); border-radius: 9px; color: var(--table-muted); font-size: .76rem; }
+.credit-head, .credit-time { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.credit-head strong { display: inline-block; min-width: 1.7em; padding: 1px 5px; margin-left: 3px; text-align: center; border-radius: 5px; color: var(--accent); background: var(--accent-soft); font-size: .84rem; }
+.credit-head a, .credit-time.planned { color: var(--accent); }
+.credit-time time { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.reset-credits small { font-size: .7rem; line-height: 1.55; }
+.credit-toggle { display: inline-flex; align-items: center; gap: 7px; padding: 2px 0; min-height: 28px; color: var(--table-text); background: transparent; border: 0; font: inherit; cursor: pointer; }
+.credit-toggle i { position: relative; width: 32px; height: 18px; border-radius: 99px; background: color-mix(in srgb, var(--muted) 52%,var(--panel)); }
+.credit-toggle i::before { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: white; box-shadow: 0 1px 2px #0002; transition: transform .16s; }
+.credit-toggle[aria-checked="true"] i { background: var(--accent); }
+.credit-toggle[aria-checked="true"] i::before { transform: translateX(14px); }
+.credit-toggle:disabled { cursor: default; opacity: .6; }
+.credit-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .auth-quota-warmup-row { min-width: 0; margin-top: 2px; }
 .auth-quota-warmup-status { display: flex; align-items: center; justify-content: space-between; min-width: 0; gap: 8px; margin: 0; padding: 4px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--table-head); color: var(--table-muted); font-size: .7rem; }
-.auth-quota-warmup-main { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.warmup-outcome, .warmup-attempts { margin-top: 4px; font-size: .75rem; line-height: 1.5; overflow-wrap: anywhere; color: var(--table-muted); }
+.auth-quota-warmup-status.is-failed + .warmup-outcome { color: var(--danger); }
+.warmup-attempts summary { color: var(--accent); cursor: pointer; font-weight: 600; }
+.warmup-attempts ol { margin: 4px 0 0; padding-inline-start: 1.5em; }
+.auth-quota-warmup-main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .auth-quota-warmup-status > .auth-quota-warmup-main > span { flex: 0 0 auto; font-weight: 650; }
 .auth-quota-warmup-status time { flex: 0 0 auto; color: var(--table-muted); font-variant-numeric: tabular-nums; }
 .auth-quota-warmup-status em { font-style: normal; }
 .auth-quota-warmup-status.is-failed { border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); color: var(--danger); }
-.auth-quota-warmup-status.is-failed .auth-quota-warmup-error { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .auth-quota-warmup-status.is-succeeded { color: var(--ok); }
 .auth-quota-warmup-status .auth-quota-warmup-observed { flex: 0 0 auto; padding: 1px 6px; border-radius: 5px; background: color-mix(in srgb, currentColor 12%, transparent); font-size: .64rem; font-weight: 700; }
 .auth-quota-warmup-status.is-running { color: var(--warn); }

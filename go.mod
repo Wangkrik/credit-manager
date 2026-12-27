@@ -3,6 +3,7 @@ module github.com/yuluo688/credit-manager
 go 1.26.10
 
 require (
+	github.com/google/uuid v1.6.0
 	github.com/router-for-me/CLIProxyAPI/v8 v8.0.47
 	golang.org/x/sys v0.48.0
 	gopkg.in/yaml.v3 v3.0.1
@@ -11,7 +12,6 @@ require (
 
 require (
 	github.com/dustin/go-humanize v1.0.1 // indirect
-	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
 	github.com/ncruces/go-strftime v1.0.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect

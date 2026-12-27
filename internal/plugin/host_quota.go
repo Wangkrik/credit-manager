@@ -62,7 +62,7 @@ func (hostAuthQuotaSource) ListAuthQuotaFiles(context.Context) ([]service.AuthQu
 	}
 	files := make([]service.AuthQuotaFile, 0, len(response.Files))
 	for _, entry := range response.Files {
-		files = append(files, service.AuthQuotaFile{ID: entry.ID, AuthIndex: entry.AuthIndex, Name: entry.Name, Label: entry.Label, Provider: entry.Provider, Type: entry.Type, Email: entry.Email, Account: entry.Account, ModTime: entry.ModTime})
+		files = append(files, service.AuthQuotaFile{Disabled: entry.Disabled, ID: entry.ID, AuthIndex: entry.AuthIndex, Name: entry.Name, Label: entry.Label, Provider: entry.Provider, Type: entry.Type, Email: entry.Email, Account: entry.Account, ModTime: entry.ModTime})
 	}
 	return files, nil
 }
@@ -135,6 +135,9 @@ func allowedAuthQuotaRequest(method, rawURL string) bool {
 	method = strings.ToUpper(strings.TrimSpace(method))
 	switch parsed.Host {
 	case "chatgpt.com":
+		if method == http.MethodPost {
+			return rawURL == service.CodexConsumeURL
+		}
 		return method == http.MethodGet && (parsed.Path == "/backend-api/wham/usage" || parsed.Path == "/backend-api/wham/rate-limit-reset-credits" || parsed.Path == "/backend-api/wham/usage/plan_limit_history")
 	case "api.anthropic.com":
 		return method == http.MethodGet && (parsed.Path == "/api/oauth/usage" || parsed.Path == "/api/oauth/profile")
@@ -148,4 +151,19 @@ func allowedAuthQuotaRequest(method, rawURL string) bool {
 		return method == http.MethodGet && parsed.Path == "/v1/billing"
 	}
 	return false
+}
+
+func (hostAuthQuotaSource) ResetQuotaCooldown(ctx context.Context, index string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	raw, err := callHost(pluginabi.MethodHostRoutingResetCooldown, pluginapi.HostRoutingResetCooldownRequest{AuthIndex: index})
+	if err != nil {
+		return err
+	}
+	var response pluginapi.HostRoutingResetCooldownResponse
+	if json.Unmarshal(raw, &response) != nil || response.AuthIndex != index {
+		return fmt.Errorf("quota cooldown reset not confirmed")
+	}
+	return nil
 }

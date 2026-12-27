@@ -501,7 +501,36 @@ var migrations = []migration{
 			`ALTER TABLE plugin_keys ADD COLUMN plan_auth_provider TEXT NOT NULL DEFAULT ''`,
 			`ALTER TABLE plugin_keys ADD COLUMN plan_auth_id TEXT NOT NULL DEFAULT ''`,
 		},
-	}}
+	},
+	{
+		version: 34,
+		name:    "warmup model attempts",
+		up: []string{
+			`ALTER TABLE auth_warmup_runs ADD COLUMN attempts_json TEXT NOT NULL DEFAULT '[]'`,
+		},
+	},
+	{
+		version: 35,
+		name:    "opt-in Codex reset credits",
+		up: []string{
+			`CREATE TABLE codex_auto_reset (
+				auth_id TEXT PRIMARY KEY,
+				auth_index TEXT NOT NULL,
+				account_key TEXT NOT NULL,
+				seed TEXT NOT NULL,
+				enabled_at_ms INTEGER NOT NULL
+			)`,
+			`CREATE TABLE codex_reset_attempts (
+				credit_id TEXT PRIMARY KEY,
+				account_key TEXT NOT NULL,
+				request_id TEXT NOT NULL UNIQUE,
+				started_at_ms INTEGER NOT NULL,
+				status TEXT NOT NULL
+			)`,
+			`CREATE INDEX codex_reset_attempts_account_idx ON codex_reset_attempts(account_key, started_at_ms DESC)`,
+		},
+	},
+}
 
 // Migrate applies every pending migration transactionally.
 func Migrate(ctx context.Context, db *sql.DB) error {

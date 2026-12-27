@@ -33,6 +33,7 @@ const (
 )
 
 type AuthQuotaFile struct {
+	Disabled  bool      `json:"disabled,omitempty"`
 	ID        string    `json:"id"`
 	AuthIndex string    `json:"auth_index"`
 	Name      string    `json:"name"`
@@ -93,6 +94,8 @@ type AuthQuotaOverviewItem struct {
 	ResetCredits          *float64             `json:"reset_credits,omitempty"`
 	MaxConcurrentRequests int64                `json:"max_concurrent_requests"`
 	ActiveRequests        int64                `json:"active_requests"`
+	ResetOffers           []ResetOffer         `json:"reset_offers,omitempty"`
+	AutoReset             *ResetPreference     `json:"auto_reset,omitempty"`
 	Warmup                *store.AuthWarmupRun `json:"warmup,omitempty"`
 	Windows               []AuthQuotaWindow    `json:"windows"`
 }
@@ -141,8 +144,10 @@ type AuthQuotaWindow struct {
 	HistorySource    string     `json:"history_source,omitempty"`
 }
 type quotaSnapshot struct {
-	Plan         string   `json:"plan,omitempty"`
-	ResetCredits *float64 `json:"reset_credits,omitempty"`
+	Plan                string      `json:"plan,omitempty"`
+	ResetCredits        *float64    `json:"reset_credits,omitempty"`
+	ResetCheckedAt      *time.Time  `json:"reset_checked_at,omitempty"`
+	ClaudeResetExpiries []time.Time `json:"claude_reset_expiries,omitempty"`
 	// ResetCreditList holds the full codex reset credit entries.
 	PlanHistoryStatus string             `json:"plan_history_status,omitempty"`
 	ResetCreditList   []codexResetCredit `json:"reset_credit_list,omitempty"`
@@ -207,7 +212,7 @@ func (s *Service) AuthQuotaOverview(ctx context.Context, callback string, filter
 	_, totalPages, _, _ = authQuotaPageBounds(page, filter.PageSize, total)
 	s.attachAuthConcurrency(ctx, items)
 	for i := range items {
-		items[i] = s.attachAuthWarmupRun(ctx, items[i])
+		items[i] = s.attachAuthQuotaActions(ctx, items[i])
 	}
 	return AuthQuotaOverview{
 		Items:      items,
@@ -237,9 +242,12 @@ func (s *Service) RefreshAuthQuota(ctx context.Context, callback, provider, auth
 	return AuthQuotaOverviewItem{}, errAuthQuotaNotFound
 }
 
-func (s *Service) attachAuthWarmupRun(ctx context.Context, item AuthQuotaOverviewItem) AuthQuotaOverviewItem {
+func (s *Service) attachAuthQuotaActions(ctx context.Context, item AuthQuotaOverviewItem) AuthQuotaOverviewItem {
 	if s == nil || strings.TrimSpace(item.Provider) == "" || strings.TrimSpace(item.AuthID) == "" {
 		return item
+	}
+	if item.Provider == "codex" && item.AutoReset == nil {
+		s.attachResetOffers(ctx, &item, quotaSnapshot{})
 	}
 	runs, err := s.store.ListAuthWarmupRuns(ctx, quotaProvider(item.Provider), item.AuthID, 1)
 	if err == nil && len(runs) > 0 {
@@ -483,8 +491,11 @@ func (s *Service) loadAuthQuotaItem(ctx context.Context, source AuthQuotaSource,
 		}
 		if mode == quotaWindows && prevPtr != nil && sameQuotaAuthVersion(saved, file.ModTime) {
 			snap.Plan = first(snap.Plan, prevPtr.Plan)
-			snap.ResetCredits = prevPtr.ResetCredits
+			if snap.ResetCredits == nil && provider == "codex" {
+				snap.ResetCredits = prevPtr.ResetCredits
+			}
 			snap.ResetCreditList = prevPtr.ResetCreditList
+			snap.ResetCheckedAt = prevPtr.ResetCheckedAt
 			snap.PlanHistoryStatus = prevPtr.PlanHistoryStatus
 		}
 		s.seedQuotaWindowObservations(ctx, provider, id, prevPtr, prevPtr != nil)
@@ -504,7 +515,7 @@ func (s *Service) loadAuthQuotaItem(ctx context.Context, source AuthQuotaSource,
 		now := time.Now().UTC()
 		item.Status = "fresh"
 		item.Plan = snap.Plan
-		item.ResetCredits = snap.ResetCredits
+		s.attachResetOffers(ctx, &item, snap)
 		item.Windows = append([]AuthQuotaWindow(nil), snap.Windows...)
 		item.LastAttemptAt = &now
 		item.LastSuccessAt = &now
@@ -647,7 +658,7 @@ func (s *Service) fromSnapshot(ctx context.Context, item AuthQuotaOverviewItem, 
 	}
 	item.Status = status
 	item.Plan = snap.Plan
-	item.ResetCredits = snap.ResetCredits
+	s.attachResetOffers(ctx, &item, snap)
 	item.Windows = snap.Windows
 	s.seedQuotaWindowObservations(ctx, item.Provider, item.AuthID, &snap, false)
 	s.applyQuotaWindowHistory(ctx, &item, time.Now().UTC())

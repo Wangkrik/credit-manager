@@ -54,6 +54,7 @@ type Service struct {
 	warmupExecutor     AuthWarmupExecutor
 	warmupCancel       context.CancelFunc
 	quotaSyncCancel    context.CancelFunc
+	autoResetCancel    context.CancelFunc
 	warmupSems         map[string]chan struct{}
 	warmupSemLimit     int
 	authPickLast       map[string]string
@@ -165,6 +166,7 @@ func (s *Service) Close() error {
 	}
 	s.StopAuthWarmup()
 	s.StopAuthQuotaSync()
+	s.StopAutoReset()
 	return s.store.Close()
 }
 
@@ -247,8 +249,10 @@ func Configure(ctx context.Context, rawYAML []byte) error {
 		}
 		old.StopAuthWarmup()
 		old.StopAuthQuotaSync()
+		old.StopAutoReset()
 		next.StartAuthWarmup()
 		next.StartAuthQuotaSync()
+		next.StartAutoReset()
 		next.RefreshModelDirectory(ctx)
 		// Leave old.store attached: in-flight callers may still hold *old.
 		// Ownership of Close stays with the published Service / Shutdown.
@@ -295,6 +299,7 @@ func Quiesce() {
 	}
 	svc.StopAuthWarmup()
 	svc.StopAuthQuotaSync()
+	svc.StopAutoReset()
 	deadline := time.Now().Add(QuiesceDrainTimeout)
 	for time.Now().Before(deadline) && svc.activeRequestCount() > 0 {
 		time.Sleep(50 * time.Millisecond)

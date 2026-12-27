@@ -72,7 +72,7 @@ func (s *Service) refreshAuthQuotaFile(ctx context.Context, source AuthQuotaSour
 	if !ok {
 		return AuthQuotaOverviewItem{}, errAuthQuotaNotFound
 	}
-	return s.attachAuthWarmupRun(ctx, s.withAuthConcurrency(ctx, item)), nil
+	return s.attachAuthQuotaActions(ctx, s.withAuthConcurrency(ctx, item)), nil
 }
 
 func authQuotaFileKey(file AuthQuotaFile) string {

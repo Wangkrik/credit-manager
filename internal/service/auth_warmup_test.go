@@ -381,3 +381,16 @@ func waitAuthWarmupFinished(t *testing.T, s *Service, provider, authID string) {
 	}
 	t.Fatalf("warmup for %s/%s did not finish", provider, authID)
 }
+
+func TestClaudeWarmupModelsUseSelectedHaikuFirst(t *testing.T) {
+	for _, provider := range []string{"claude", "anthropic"} {
+		selected := []string{"sonnet", " Claude-Haiku-5 ", "sonnet", "opus"}
+		got := authWarmupModels(provider, selected)
+		if len(got) != 3 || got[0] != "Claude-Haiku-5" || selected[0] != "sonnet" {
+			t.Fatalf("ordered models for %s = %v, original = %v", provider, got, selected)
+		}
+		if got := authWarmupModels(provider, []string{"sonnet"}); len(got) != 1 || got[0] != "sonnet" {
+			t.Fatalf("unexpected unselected model: %v", got)
+		}
+	}
+}

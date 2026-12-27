@@ -47,7 +47,20 @@ func claude(ctx context.Context, s AuthQuotaSource, cb string, c quotaCredential
 	if !windowsOnly {
 		plan = claudePlan(ctx, s, cb, h, plan)
 	}
-	return quotaSnapshot{Plan: plan, Windows: w}, nil
+	snap := quotaSnapshot{Plan: plan, Windows: w}
+	// Only surface explicit reset offers, never ordinary usage window resets.
+	if resets, ok := objectAny(d, "limit_resets", "reset_credits", "rate_limit_reset_credits"); ok {
+		snap.ResetCredits = number(resets, "available_count", "availableCount")
+		for _, entry := range anySlice(resets, "credits", "offers") {
+			offer, _ := entry.(map[string]any)
+			if resetField(offer, "status") == "available" {
+				if expires := codexTime(offer, "expires_at", "expiresAt"); expires != nil {
+					snap.ClaudeResetExpiries = append(snap.ClaudeResetExpiries, *expires)
+				}
+			}
+		}
+	}
+	return snap, nil
 }
 
 func claudePlan(ctx context.Context, s AuthQuotaSource, cb string, h http.Header, plan string) string {

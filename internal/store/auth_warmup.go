@@ -3,27 +3,36 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 )
 
+// AuthWarmupAttempt contains safe diagnostics only. An empty error code means success.
+type AuthWarmupAttempt struct {
+	Model      string `json:"model"`
+	ErrorCode  string `json:"error_code,omitempty"`
+	HTTPStatus int    `json:"http_status,omitempty"`
+}
+
 // AuthWarmupRun records one synthetic request intended to start a rolling
 // upstream quota window. It is deliberately separate from customer billing.
 type AuthWarmupRun struct {
-	ID             string     `json:"id"`
-	Provider       string     `json:"provider"`
-	AuthID         string     `json:"auth_id"`
-	AuthIndex      string     `json:"auth_index"`
-	Model          string     `json:"model"`
-	ScheduleKey    string     `json:"schedule_key"`
-	Status         string     `json:"status"`
-	StartedAt      time.Time  `json:"started_at"`
-	CompletedAt    *time.Time `json:"completed_at,omitempty"`
-	InputTokens    int64      `json:"input_tokens"`
-	OutputTokens   int64      `json:"output_tokens"`
-	WindowObserved bool       `json:"window_observed"`
-	ErrorCode      string     `json:"error_code,omitempty"`
+	ID             string              `json:"id"`
+	Provider       string              `json:"provider"`
+	AuthID         string              `json:"auth_id"`
+	AuthIndex      string              `json:"auth_index"`
+	Model          string              `json:"model"`
+	ScheduleKey    string              `json:"schedule_key"`
+	Status         string              `json:"status"`
+	StartedAt      time.Time           `json:"started_at"`
+	CompletedAt    *time.Time          `json:"completed_at,omitempty"`
+	InputTokens    int64               `json:"input_tokens"`
+	OutputTokens   int64               `json:"output_tokens"`
+	WindowObserved bool                `json:"window_observed"`
+	ErrorCode      string              `json:"error_code,omitempty"`
+	Attempts       []AuthWarmupAttempt `json:"attempts,omitempty"`
 }
 
 func (s *Store) HasAuthWarmupRun(ctx context.Context, provider, authID, scheduleKey string) (bool, error) {
@@ -65,16 +74,23 @@ func (s *Store) StartAuthWarmupRun(ctx context.Context, run AuthWarmupRun) (bool
 
 // FinishAuthWarmupRun writes the terminal outcome without exposing prompts,
 // upstream response content, auth JSON, or credential material.
-func (s *Store) FinishAuthWarmupRun(ctx context.Context, runID, status, model string, inputTokens, outputTokens int64, windowObserved bool, errorCode string) error {
+func (s *Store) FinishAuthWarmupRun(ctx context.Context, runID, status, model string, inputTokens, outputTokens int64, windowObserved bool, errorCode string, attempts ...AuthWarmupAttempt) error {
 	runID = strings.TrimSpace(runID)
 	status = strings.TrimSpace(status)
 	if runID == "" || (status != "succeeded" && status != "skipped" && status != "failed") || inputTokens < 0 || outputTokens < 0 {
 		return fmt.Errorf("%w: invalid auth warmup completion", ErrInvalidArgument)
 	}
+	if attempts == nil {
+		attempts = []AuthWarmupAttempt{}
+	}
+	raw, err := json.Marshal(attempts)
+	if err != nil {
+		return fmt.Errorf("marshal warmup attempts: %w", err)
+	}
 	result, err := s.db.ExecContext(ctx, `UPDATE auth_warmup_runs
-		SET status = ?, model = CASE WHEN ? = '' THEN model ELSE ? END, completed_at_unix_ms = ?, input_tokens = ?, output_tokens = ?, window_observed = ?, error_code = ?
+		SET status = ?, model = CASE WHEN ? = '' THEN model ELSE ? END, completed_at_unix_ms = ?, input_tokens = ?, output_tokens = ?, window_observed = ?, error_code = ?, attempts_json = ?
 		WHERE id = ? AND status = 'running'`,
-		status, strings.TrimSpace(model), strings.TrimSpace(model), nowUnixMilli(), inputTokens, outputTokens, boolInt(windowObserved), strings.TrimSpace(errorCode), runID)
+		status, strings.TrimSpace(model), strings.TrimSpace(model), nowUnixMilli(), inputTokens, outputTokens, boolInt(windowObserved), strings.TrimSpace(errorCode), string(raw), runID)
 	if err != nil {
 		return fmt.Errorf("finish auth warmup run: %w", err)
 	}
@@ -94,7 +110,7 @@ func (s *Store) ListAuthWarmupRuns(ctx context.Context, provider, authID string,
 	}
 	provider, authID = strings.TrimSpace(provider), strings.TrimSpace(authID)
 	query := `SELECT id, provider, auth_id, auth_index, model, schedule_key, status, started_at_unix_ms,
-		completed_at_unix_ms, input_tokens, output_tokens, window_observed, error_code
+		completed_at_unix_ms, input_tokens, output_tokens, window_observed, error_code, attempts_json
 		FROM auth_warmup_runs`
 	args := make([]any, 0, 3)
 	if provider != "" || authID != "" {
@@ -113,12 +129,16 @@ func (s *Store) ListAuthWarmupRuns(ctx context.Context, provider, authID string,
 	result := make([]AuthWarmupRun, 0)
 	for rows.Next() {
 		var row AuthWarmupRun
+		var attempts []byte
 		var completed sql.NullInt64
 		var observed int
 		var started int64
 		if err := rows.Scan(&row.ID, &row.Provider, &row.AuthID, &row.AuthIndex, &row.Model, &row.ScheduleKey,
-			&row.Status, &started, &completed, &row.InputTokens, &row.OutputTokens, &observed, &row.ErrorCode); err != nil {
+			&row.Status, &started, &completed, &row.InputTokens, &row.OutputTokens, &observed, &row.ErrorCode, &attempts); err != nil {
 			return nil, fmt.Errorf("scan auth warmup run: %w", err)
+		}
+		if err := json.Unmarshal(attempts, &row.Attempts); err != nil {
+			return nil, fmt.Errorf("decode warmup attempts: %w", err)
 		}
 		row.StartedAt = time.UnixMilli(started).UTC()
 		if completed.Valid {

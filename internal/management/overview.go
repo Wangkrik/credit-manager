@@ -15,6 +15,28 @@ func getOverview(ctx context.Context, svc *service.Service, query map[string][]s
 	if err != nil {
 		return jsonErr(http.StatusBadRequest, err.Error()), nil
 	}
+	byModel, err := svc.Store().SummarizeUsageByModelFiltered(ctx, filter)
+	if err != nil {
+		return jsonErr(http.StatusInternalServerError, err.Error()), nil
+	}
+	trend, err := svc.Store().SummarizeUsageHourlyBuckets(ctx, filter, queryInt(query, "tz_offset_minutes", 0))
+	if err != nil {
+		return jsonErr(http.StatusInternalServerError, err.Error()), nil
+	}
+	summary, err := svc.Store().SummarizeUsageFiltered(ctx, filter)
+	if err != nil {
+		return jsonErr(http.StatusInternalServerError, err.Error()), nil
+	}
+	// A range switch only changes the charts and totals. Skip the full-ledger
+	// account and model lists and reuse the console's existing metadata.
+	if firstQuery(query, "view") == "charts" {
+		return jsonOKNoStore(map[string]any{
+			"usage_by_model": byModel,
+			"usage_trend":    trend,
+			"usage_summary":  summary,
+			"filters":        usageFilterView(filter),
+		}), nil
+	}
 	keys, err := svc.Store().ListPluginKeys(ctx, 500)
 	if err != nil {
 		return jsonErr(http.StatusInternalServerError, err.Error()), nil
@@ -27,10 +49,6 @@ func getOverview(ctx context.Context, svc *service.Service, query map[string][]s
 	if err != nil {
 		return jsonErr(http.StatusInternalServerError, err.Error()), nil
 	}
-	byModel, err := svc.Store().SummarizeUsageByModelFiltered(ctx, filter)
-	if err != nil {
-		return jsonErr(http.StatusInternalServerError, err.Error()), nil
-	}
 	usedModels, err := svc.Store().SummarizeUsageByModelFiltered(ctx, store.UsageFilter{})
 	if err != nil {
 		return jsonErr(http.StatusInternalServerError, err.Error()), nil
@@ -39,17 +57,14 @@ func getOverview(ctx context.Context, svc *service.Service, query map[string][]s
 	if err != nil {
 		return jsonErr(http.StatusInternalServerError, err.Error()), nil
 	}
-	recent, err := svc.Store().ListUsage(ctx, filter)
-	if err != nil {
-		return jsonErr(http.StatusInternalServerError, err.Error()), nil
-	}
-	trend, err := svc.Store().SummarizeUsageHourlyBuckets(ctx, filter, queryInt(query, "tz_offset_minutes", 0))
-	if err != nil {
-		return jsonErr(http.StatusInternalServerError, err.Error()), nil
-	}
-	summary, err := svc.Store().SummarizeUsageFiltered(ctx, filter)
-	if err != nil {
-		return jsonErr(http.StatusInternalServerError, err.Error()), nil
+	// Charts use the full aggregates. Only fetch individual rows for clients
+	// that need them, preserving the original overview response by default.
+	var recent []store.UsageEntry
+	if firstQuery(query, "include_recent") != "0" {
+		recent, err = svc.Store().ListUsage(ctx, filter)
+		if err != nil {
+			return jsonErr(http.StatusInternalServerError, err.Error()), nil
+		}
 	}
 	keyViews := make([]map[string]any, 0, len(keys))
 	for _, k := range keys {
